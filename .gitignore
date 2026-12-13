@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+cdk.out/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+# Per-run emulator files: they change on every start and must never be committed.
+emulator_credentials
+ca.pem
+truststore.p12
+.aws-emulator/
+# Contract-test reports are CI artifacts
+tests/contract/reports/
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

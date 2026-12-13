@@ -1,0 +1,23 @@
+{
+  "name": "@chatbot/contract-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cloudformation": "^3.1189.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1189.0",
+    "@aws-sdk/client-dynamodb": "^3.1189.0",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/client-secrets-manager": "^3.1189.0",
+    "@aws-sdk/client-sqs": "^3.1189.0",
+    "@aws-sdk/client-sts": "^3.1189.0"
+  },
+  "devDependencies": {
+    "@chatbot/auth": "workspace:^",
+    "@chatbot/providers": "workspace:^"
+  }
+}

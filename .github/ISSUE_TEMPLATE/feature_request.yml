@@ -1,0 +1,18 @@
+name: Feature request
+description: Propose a capability or improvement.
+labels: [enhancement, triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can't you do today, and who is affected?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: If it changes architecture, note whether it needs an ADR and how both lanes are tested.
+    validations:
+      required: true

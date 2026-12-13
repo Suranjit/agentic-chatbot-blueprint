@@ -1,0 +1,34 @@
+name: Emulator / AWS divergence
+description: A contract test behaves differently on AWS Emulator than on AWS.
+labels: [emulator-divergence, triage]
+body:
+  - type: input
+    id: test
+    attributes:
+      label: Contract test
+      placeholder: tests/contract/src/sqs-dispatch.test.ts > moves a poison message to the DLQ after 3 receives
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AWS Emulator version
+      description: Output of `scripts/emulator.sh version`
+    validations:
+      required: true
+  - type: textarea
+    id: aws
+    attributes:
+      label: Result on AWS (region, date)
+    validations:
+      required: true
+  - type: textarea
+    id: emulator
+    attributes:
+      label: Result on the emulator
+    validations:
+      required: true
+  - type: input
+    id: upstream
+    attributes:
+      label: Upstream emulator issue (if filed)
