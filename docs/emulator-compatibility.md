@@ -1,18 +1,18 @@
 # Emulator compatibility
 
-Tested on AWS Emulator v1.0.1340 (2026-12-20). Contract tests: 20/20 pass on the emulator. Not yet run on AWS.
+Last run 2026-12-20: AWS Emulator v1.0.1340, and AWS in `us-east-1`.
 
-| Behavior                               | Service         | Result           |
-| -------------------------------------- | --------------- | ---------------- |
-| CDK bootstrap, deploy, update          | CloudFormation  | ✅               |
-| Duplicate and busy-session detection   | DynamoDB        | ✅ 3/3           |
-| Fenced lease                           | DynamoDB        | ✅ 4/4           |
-| Journal paging and index queries       | DynamoDB        | ✅ 3/3           |
-| Long poll, redelivery, DLQ, visibility | SQS             | ✅ 4/4           |
-| Exact round trip, versioning           | S3              | ✅ 2/2           |
-| Read a generated secret                | Secrets Manager | ✅ 1/1           |
-| Sign-in and token verification         | Cognito         | ✅ 3/3           |
-| Streaming and tool use                 | Bedrock         | Not used locally |
+| Behavior                               | Service         | Emulator         | AWS                |
+| -------------------------------------- | --------------- | ---------------- | ------------------ |
+| CDK bootstrap, deploy, destroy         | CloudFormation  | ✅               | ✅                 |
+| Duplicate and busy-session detection   | DynamoDB        | ✅ 3/3           | ✅ 3/3             |
+| Fenced lease                           | DynamoDB        | ✅ 4/4           | ✅ 4/4             |
+| Journal paging and index queries       | DynamoDB        | ✅ 3/3           | ✅ 3/3             |
+| Long poll, redelivery, DLQ, visibility | SQS             | ✅ 4/4           | ✅ 4/4             |
+| Exact round trip, versioning           | S3              | ✅ 2/2           | ✅ 2/2             |
+| Read a generated secret                | Secrets Manager | ✅ 1/1           | ✅ 1/1             |
+| Sign-in and token verification         | Cognito         | ✅ 3/3           | ✅ 3/3             |
+| Streaming and tool use                 | Bedrock         | Not used locally | ✅ 2/2 (Nova Lite) |
 
 ## Known differences
 
