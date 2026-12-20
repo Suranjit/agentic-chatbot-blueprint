@@ -26,5 +26,5 @@ const stack = new DataStack(app, `ChatbotData-${stage}`, {
   env: environment(),
 });
 
-Tags.of(stack).add('project', 'agentic-chatbot-template');
+Tags.of(stack).add('project', 'agentic-chatbot-blueprint');
 Tags.of(stack).add('stage', stage);

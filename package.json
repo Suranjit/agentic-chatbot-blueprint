@@ -1,5 +1,5 @@
 {
-  "name": "agentic-chatbot-template",
+  "name": "agentic-chatbot-blueprint",
   "private": true,
   "description": "A production-shaped agentic chatbot you build and test on AWS Emulator, then deploy unchanged to an AWS account.",
   "license": "Apache-2.0",
