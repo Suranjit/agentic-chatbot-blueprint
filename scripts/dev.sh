@@ -11,6 +11,14 @@ cd "$ROOT"
 [ "${TARGET:-}" = "emulator" ] || { echo "run through scripts/lane.sh emulator" >&2; exit 1; }
 export API_PORT="${API_PORT:-8080}" WEB_PORT="${WEB_PORT:-5173}"
 
+for port in "$API_PORT" "$WEB_PORT"; do
+  if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Port $port is already in use: is the chatbot already running in another terminal?" >&2
+    echo "Stop it with Ctrl-C there, or pick other ports: API_PORT=8090 WEB_PORT=5183 make up" >&2
+    exit 1
+  fi
+done
+
 pnpm --silent --filter @chatbot/e2e-tests exec tsx seed-demo-users.ts
 
 pids=()
