@@ -1,6 +1,6 @@
 # Agentic Chatbot Blueprint
 
-[![CI](https://github.com/OWNER/agentic-chatbot-blueprint/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/agentic-chatbot-blueprint/actions/workflows/ci.yml)
+[![CI](https://github.com/Suranjit/agentic-chatbot-blueprint/actions/workflows/ci.yml/badge.svg)](https://github.com/Suranjit/agentic-chatbot-blueprint/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 Build and test an agentic chatbot locally on [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/), then deploy the same code to a real AWS account.

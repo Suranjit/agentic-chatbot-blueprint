@@ -4,7 +4,6 @@ GitHub settings to apply when the repository is created.
 
 ## Before going public
 
-- [ ] Replace `OWNER` in `README.md` and set `.github/CODEOWNERS`.
 - [ ] Set the contact in `CODE_OF_CONDUCT.md`.
 - [ ] Enable private vulnerability reporting.
 
