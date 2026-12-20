@@ -1,5 +1,6 @@
 import { createCognitoVerifier } from '@chatbot/auth';
 import { ChatStore, TurnQueue, loadResources, logger } from '@chatbot/core';
+import { demoTickets } from '@chatbot/support';
 import { buildServer } from './server.js';
 
 const log = logger('api');
@@ -20,6 +21,12 @@ const app = buildServer({
     return { tenant: id.tenant, subject: id.subject };
   },
   log,
+  tickets: demoTickets().map(({ id, customer, priority, subject }) => ({
+    id,
+    customer,
+    priority,
+    subject,
+  })),
   publicConfig: {
     region: res.region,
     userPoolClientId: res.userPoolClientId,

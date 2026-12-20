@@ -10,44 +10,53 @@ async function signIn(page: Page, name: 'alice' | 'bob') {
   await expect(page.getByTestId('whoami')).toContainText(`${u.username} · ${u.tenant}`);
 }
 
-test('answers a handbook question with a tool step and a cited source', async ({ page }) => {
+test('investigates a sample ticket with tool steps and a cited runbook', async ({ page }) => {
   await signIn(page, 'alice');
-  await page.getByLabel('Message').fill('Can I carry over unused leave?');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page
+    .getByTestId('tickets')
+    .getByRole('button', { name: /SUP-1001/ })
+    .click();
 
   const answer = page.getByTestId('answer').last();
-  await expect(answer.getByTestId('tool-step')).toContainText('search handbook');
+  await expect(answer.getByTestId('tool-step').first()).toContainText('get ticket');
+  await expect(answer.getByTestId('tool-step').last()).toContainText('search runbooks', {
+    timeout: 30_000,
+  });
   // Text arrives progressively, before the turn completes.
   await expect(answer).toHaveAttribute('data-status', 'running');
-  await expect(answer).toContainText('According to');
+  await expect(answer).toContainText('Root cause');
   await expect(answer).toHaveAttribute('data-status', 'completed', { timeout: 30_000 });
-  await expect(answer).toContainText('five days');
-  await expect(answer.getByTestId('sources')).toContainText('Carrying over unused leave');
+  await expect(answer).toContainText('OOMKilled');
+  await expect(answer.getByTestId('sources')).toContainText('KubePodCrashLooping runbook');
 
-  // Clicking the citation opens the source and shows the handbook text it came from.
+  // Clicking the citation opens the runbook excerpt, with a link to the full runbook.
   const source = answer.getByTestId('source').first();
   await expect(source).not.toHaveAttribute('open', '');
   await answer.getByRole('button', { name: /^Source 1:/ }).click();
   await expect(source).toHaveAttribute('open', '');
-  await expect(source).toContainText('Carried-over days must be used by 31 March');
+  await expect(source).toContainText('kubernetes tries to restart it');
+  await expect(source.getByRole('link', { name: /full runbook/ })).toHaveAttribute(
+    'href',
+    'https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubepodcrashlooping/',
+  );
 });
 
 test('a reload in the middle of an answer resumes the stream', async ({ page }) => {
   await signIn(page, 'alice');
   await page.getByRole('button', { name: '+ New chat' }).click();
-  await page.getByLabel('Message').fill('Can I carry over unused leave?');
+  await page.getByLabel('Message').fill('Please investigate ticket SUP-1004.');
   await page.getByRole('button', { name: 'Send' }).click();
   const answer = page.getByTestId('answer').last();
-  await expect(answer).toContainText('According to');
+  await expect(answer).toContainText('Root cause', { timeout: 30_000 });
 
   await page.reload();
   const resumed = page.getByTestId('answer').last();
   await expect(resumed).toHaveAttribute('data-status', 'completed', { timeout: 30_000 });
-  await expect(resumed).toContainText('must be used by 31 March');
-  await expect(resumed.getByTestId('sources')).toContainText('Carrying over unused leave');
+  await expect(resumed).toContainText('Customer update');
+  await expect(resumed.getByTestId('sources')).toContainText('KubeContainerWaiting runbook');
 });
 
 test("another tenant's user does not see the conversation", async ({ page }) => {
   await signIn(page, 'bob');
-  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await expect(page.locator('aside').getByRole('listitem')).toHaveCount(0);
 });

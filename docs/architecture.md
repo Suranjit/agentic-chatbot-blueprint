@@ -26,12 +26,14 @@ browser ──POST turn──▶ api ──transaction──▶ DynamoDB
 | `apps/api`           | Fastify API: sessions, turn admission, SSE event stream               |
 | `apps/worker`        | SQS consumer: claims a turn, runs the agent, journals output, commits |
 | `packages/core`      | DynamoDB and SQS access: admission, lease, journal, outbox            |
-| `packages/agent`     | Agent loop, handbook search tool, citation checks                     |
+| `packages/agent`     | Agent loop and citation checks                                        |
+| `packages/support`   | Example agent: support tools, runbooks, policy, scenarios, graders    |
 | `packages/providers` | Model providers: scripted, Ollama, Bedrock                            |
 | `packages/auth`      | Cognito token verification                                            |
 | `infra`              | CDK app                                                               |
 | `tests/contract`     | AWS behaviors the design relies on, run on the emulator and on AWS    |
 | `tests/e2e`          | API + worker end-to-end tests, and browser tests                      |
+| `evals`              | Eval runner for the support scenarios, and the τ²-bench runner        |
 
 ## A turn, step by step
 

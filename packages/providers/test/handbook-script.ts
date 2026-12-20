@@ -1,7 +1,7 @@
-import type { ScriptRule } from '../scripted.js';
+import type { ScriptRule } from '../src/scripted.js';
 
 /**
- * The spec §9 walkthrough as a script: the carry-over question searches the handbook, then
+ * Test fixture: the carry-over question searches the handbook, then
  * answers from the tool result with a citation.
  */
 export const handbookScript: ScriptRule[] = [

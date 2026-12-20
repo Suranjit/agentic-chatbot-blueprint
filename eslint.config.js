@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/cdk.out/**',
       '**/coverage/**',
       '**/reports/**',
+      'evals/.cache/**',
+      'packages/support/data/**',
     ],
   },
   js.configs.recommended,

@@ -151,10 +151,81 @@ main {
 
 .empty {
   flex: 1;
-  display: grid;
-  place-content: center;
+  overflow-y: auto;
+  padding: 1.5rem;
   text-align: center;
   color: var(--muted);
+}
+
+.tickets {
+  list-style: none;
+  padding: 0;
+  margin: 1rem auto;
+  max-width: 760px;
+  display: grid;
+  gap: 0.4rem;
+  text-align: left;
+}
+
+.tickets button {
+  width: 100%;
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tickets button:hover:not(:disabled) {
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.tickets small {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.prio {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(127, 127, 127, 0.15);
+}
+
+.prio.P1 {
+  background: #fde2e1;
+  color: #9b1c1c;
+}
+
+.prio.P2 {
+  background: #fdf0d5;
+  color: #8a5300;
+}
+
+.answer-text code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+}
+
+.answer-text code {
+  background: rgba(127, 127, 127, 0.12);
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  word-break: break-word;
+}
+
+.sources a {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
 }
 
 .turn {

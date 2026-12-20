@@ -3,8 +3,7 @@
  * and Cognito, scripted model.
  */
 import { logger } from '@chatbot/core';
-import { ScriptedModel } from '@chatbot/providers';
-import { handbookScript } from '@chatbot/providers/scripts/handbook';
+import { supportModelFromEnv } from '@chatbot/support';
 import { processTurn } from '@chatbot/worker';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,6 +19,7 @@ beforeAll(async () => {
 afterAll(() => h?.stop());
 
 const key = () => randomUUID();
+const TICKET = 'Please investigate ticket SUP-1001.';
 const eventsUrl = (s: string, t: string) => `${h.base}/v1/sessions/${s}/turns/${t}/events`;
 
 async function newSession(call = alice) {
@@ -33,9 +33,9 @@ async function ask(sessionId: string, text: string, k = key(), call = alice) {
 }
 
 describe('chat end to end', () => {
-  it('answers a handbook question: tool call, streamed text, cited answer, one terminal event', async () => {
+  it('investigates a ticket: tool calls, streamed text, cited runbook, one terminal event', async () => {
     const s = await newSession();
-    const r = await ask(s, 'Can I carry over unused leave?');
+    const r = await ask(s, TICKET);
     expect(r.status).toBe(202);
     const events = await readEvents(eventsUrl(s, r.body.turnId), h.tokens.alice);
 
@@ -55,12 +55,20 @@ describe('chat end to end', () => {
       .map((e) => e.data.text)
       .join('');
     expect(done.text).toBe(streamed);
-    expect(done.text).toContain('five days');
+    expect(done.text).toContain('OOMKilled');
+    expect(events.filter((e) => e.type === 'tool.call').map((e) => e.data.name)).toEqual([
+      'get_ticket',
+      'list_alerts',
+      'get_pods',
+      'get_pod_logs',
+      'search_runbooks',
+    ]);
     expect(done.citations).toEqual([
       {
-        id: 'handbook#leave-3',
-        title: 'Carrying over unused leave',
-        excerpt: expect.stringContaining('up to five days'),
+        id: 'runbook:kubernetes/KubePodCrashLooping',
+        title: 'KubePodCrashLooping runbook',
+        excerpt: expect.stringContaining('CrashLoop'),
+        url: 'https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubepodcrashlooping/',
       },
     ]);
 
@@ -72,7 +80,7 @@ describe('chat end to end', () => {
 
   it('resumes a stream after a disconnect without gaps or duplicates', async () => {
     const s = await newSession();
-    const r = await ask(s, 'Can I carry over unused leave?');
+    const r = await ask(s, TICKET);
     const first = await readEvents(eventsUrl(s, r.body.turnId), h.tokens.alice, { stopAfter: 3 });
     const rest = await readEvents(eventsUrl(s, r.body.turnId), h.tokens.alice, {
       lastEventId: first.at(-1)!.id,
@@ -105,7 +113,7 @@ describe('chat end to end', () => {
 
   it('allows one running turn per session', async () => {
     const s = await newSession();
-    const a = await ask(s, 'Can I carry over unused leave?');
+    const a = await ask(s, TICKET);
     const b = await ask(s, 'hello');
     expect(b.status).toBe(409);
     expect(b.body.activeTurnId).toBe(a.body.turnId);
@@ -131,6 +139,15 @@ describe('chat end to end', () => {
     const end = events.at(-1)!;
     expect(end).toMatchObject({ type: 'turn.failed', data: { code: 'GENERATION_INTERRUPTED' } });
     expect(String(end.data.partialText).length).toBeGreaterThan(0);
+  });
+});
+
+describe('tickets', () => {
+  it('lists the sample tickets to signed-in users only', async () => {
+    const r = await alice('GET', '/v1/tickets');
+    expect(r.status).toBe(200);
+    expect(r.body.tickets[0]).toMatchObject({ id: 'SUP-1001', priority: 'P2' });
+    expect((await api(h.base, '')('GET', '/v1/tickets')).status).toBe(401);
   });
 });
 
@@ -165,12 +182,7 @@ describe('worker failover', () => {
     const tenant = h.users.alice.tenant;
     // Admit directly (no dispatch), so only this test's workers see the turn.
     const sub = (await alice('GET', `/v1/sessions/${s}`)).body.session.ownerSub as string;
-    const admitted = await h.store.admitTurn(
-      { tenant, subject: sub },
-      s,
-      key(),
-      'Can I carry over unused leave?',
-    );
+    const admitted = await h.store.admitTurn({ tenant, subject: sub }, s, key(), TICKET);
     if (admitted.kind !== 'accepted') throw new Error(admitted.kind);
     const m = { tenant, sessionId: s, turnId: admitted.turn.turnId };
 
@@ -187,7 +199,7 @@ describe('worker failover', () => {
       m,
       {
         store: h.store,
-        model: new ScriptedModel({ rules: handbookScript }),
+        model: supportModelFromEnv({ MODEL_PROVIDER: 'scripted', SCRIPTED_CHUNK_DELAY_MS: '0' }),
         log,
         workerId: 'takeover',
       },

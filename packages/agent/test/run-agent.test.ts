@@ -1,13 +1,25 @@
 import { ScriptedModel, ProviderError, type ToolCall } from '@chatbot/providers';
-import { handbookScript } from '@chatbot/providers/scripts/handbook';
 import { describe, expect, it } from 'vitest';
-import {
-  citationsIn,
-  defaultTools,
-  runAgent,
-  searchHandbook,
-  type AgentSink,
-} from '../src/index.js';
+import { citationsIn, runAgent, type AgentSink, type Tool } from '../src/index.js';
+
+/** A one-document knowledge base, enough to exercise the loop. */
+const lookup: Tool = {
+  spec: {
+    name: 'search_docs',
+    description: 'Search the docs.',
+    inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+  },
+  run: async (input) =>
+    String(input.query).includes('leave')
+      ? {
+          content: '[{"id":"docs#leave-3","text":"Carry over up to five days."}]',
+          sources: [{ id: 'docs#leave-3', title: 'Leave', excerpt: 'Carry over up to five days.' }],
+          summary: 'Found Leave',
+        }
+      : { content: '[]', sources: [], summary: 'No matches' },
+};
+const tools = [lookup];
+const system = 'Answer from the docs and cite them.';
 
 function recorder() {
   const log: string[] = [];
@@ -26,37 +38,35 @@ function recorder() {
   return { sink, log, text: () => text };
 }
 
-const model = () => new ScriptedModel({ rules: handbookScript });
-
-describe('searchHandbook', () => {
-  it('finds the carry-over section', () => {
-    expect(searchHandbook('leave carry-over policy')[0]?.id).toBe('handbook#leave-3');
+const model = () =>
+  new ScriptedModel({
+    rules: [
+      { when: /carry over/i, toolCall: { name: 'search_docs', input: { query: 'leave' } } },
+      {
+        afterTool: 'search_docs',
+        reply: 'You can carry over up to five days. [doc:docs#leave-3] [doc:made-up#1]',
+      },
+      { when: /model outage/i, fail: { afterChunks: 0 } },
+      { when: /^hello/i, reply: 'Hello!' },
+    ],
   });
-  it('returns nothing for an empty query', () => {
-    expect(searchHandbook('the of')).toEqual([]);
-  });
-});
 
 describe('runAgent', () => {
-  it('searches the handbook, then answers with a verified citation', async () => {
+  it('calls a tool, then answers with only the citations it retrieved', async () => {
     const r = recorder();
     const res = await runAgent({
       model: model(),
-      tools: defaultTools,
+      tools,
+      system,
       history: [],
       userText: 'Can I carry over unused leave?',
       sink: r.sink,
     });
-    expect(r.log[0]).toBe('call:search_handbook');
-    expect(r.log[1]).toMatch(/^result:search_handbook:Found Carrying over unused leave/);
+    expect(r.log).toEqual(['call:search_docs', 'result:search_docs:Found Leave']);
     expect(res.text).toContain('five days');
     expect(r.text()).toBe(res.text);
     expect(res.citations).toEqual([
-      {
-        id: 'handbook#leave-3',
-        title: 'Carrying over unused leave',
-        excerpt: expect.stringContaining('up to five days'),
-      },
+      { id: 'docs#leave-3', title: 'Leave', excerpt: 'Carry over up to five days.' },
     ]);
   });
 
@@ -64,7 +74,8 @@ describe('runAgent', () => {
     const r = recorder();
     const res = await runAgent({
       model: model(),
-      tools: defaultTools,
+      tools,
+      system,
       history: [],
       userText: 'hello',
       sink: r.sink,
@@ -79,7 +90,8 @@ describe('runAgent', () => {
     await expect(
       runAgent({
         model: model(),
-        tools: defaultTools,
+        tools,
+        system,
         history: [],
         userText: 'model outage',
         sink: r.sink,
@@ -90,10 +102,10 @@ describe('runAgent', () => {
   it('stops calling tools at the step limit', async () => {
     const looping = new ScriptedModel({
       rules: [
-        { toolCall: { name: 'search_handbook', input: { query: 'leave' } } },
+        { toolCall: { name: 'search_docs', input: { query: 'leave' } } },
         {
-          afterTool: 'search_handbook',
-          toolCall: { name: 'search_handbook', input: { query: 'leave' } },
+          afterTool: 'search_docs',
+          toolCall: { name: 'search_docs', input: { query: 'leave' } },
         },
       ],
       fallbackReply: 'Done.',
@@ -101,7 +113,8 @@ describe('runAgent', () => {
     const r = recorder();
     await runAgent({
       model: looping,
-      tools: defaultTools,
+      tools,
+      system,
       history: [],
       userText: 'x',
       sink: r.sink,
@@ -113,9 +126,9 @@ describe('runAgent', () => {
 
 describe('citationsIn', () => {
   it('drops citations of documents that were not retrieved', () => {
-    const retrieved = new Map([['handbook#leave-1', { id: 'handbook#leave-1', title: 'Leave' }]]);
-    expect(citationsIn('A [doc:handbook#leave-1] B [doc:made-up#1]', retrieved)).toEqual([
-      { id: 'handbook#leave-1', title: 'Leave' },
+    const retrieved = new Map([['docs#leave-1', { id: 'docs#leave-1', title: 'Leave' }]]);
+    expect(citationsIn('A [doc:docs#leave-1] B [doc:made-up#1]', retrieved)).toEqual([
+      { id: 'docs#leave-1', title: 'Leave' },
     ]);
   });
 });

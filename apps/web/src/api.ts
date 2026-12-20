@@ -2,6 +2,14 @@ export interface Citation {
   id: string;
   title: string;
   excerpt?: string;
+  url?: string;
+}
+
+export interface TicketSummary {
+  id: string;
+  customer: string;
+  priority: string;
+  subject: string;
 }
 
 export interface Session {
@@ -66,6 +74,8 @@ export function client(token: string, onUnauthorized: () => void) {
     token,
     listSessions: () =>
       call<{ sessions: Session[] }>('GET', '/v1/sessions').then((d) => d.sessions),
+    listTickets: () =>
+      call<{ tickets: TicketSummary[] }>('GET', '/v1/tickets').then((d) => d.tickets),
     createSession: (title: string) => call<Session>('POST', '/v1/sessions', { title }),
     getSession: (id: string) =>
       call<{ session: Session; turns: Turn[] }>('GET', `/v1/sessions/${id}`),

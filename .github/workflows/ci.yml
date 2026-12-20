@@ -31,6 +31,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Support evals (scripted model, must score 100%)
+        run: make eval
       - run: pnpm --filter @chatbot/web build
       - run: make synth
 

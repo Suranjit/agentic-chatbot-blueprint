@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./scripts/handbook": "./src/scripts/handbook.ts"
+    "./scripts/basic": "./src/scripts/basic.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ProviderError, ScriptedModel, collect, providerFromEnv } from '../src/index.js';
-import { handbookScript } from '../src/scripts/handbook.js';
+import { handbookScript } from './handbook-script.js';
 import { providerConformance, searchTool } from './conformance.js';
 
 const make = (opts: Partial<ConstructorParameters<typeof ScriptedModel>[0]> = {}) =>

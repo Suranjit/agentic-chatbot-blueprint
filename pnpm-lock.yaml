@@ -47,6 +47,9 @@ importers:
       '@chatbot/core':
         specifier: workspace:^
         version: link:../../packages/core
+      '@chatbot/support':
+        specifier: workspace:^
+        version: link:../../packages/support
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
@@ -84,6 +87,18 @@ importers:
       '@chatbot/providers':
         specifier: workspace:^
         version: link:../../packages/providers
+      '@chatbot/support':
+        specifier: workspace:^
+        version: link:../../packages/support
+
+  evals:
+    dependencies:
+      '@chatbot/providers':
+        specifier: workspace:^
+        version: link:../packages/providers
+      '@chatbot/support':
+        specifier: workspace:^
+        version: link:../packages/support
 
   infra:
     dependencies:
@@ -133,6 +148,15 @@ importers:
       '@aws-sdk/client-bedrock-runtime':
         specifier: ^3.1189.0
         version: 3.1189.0
+
+  packages/support:
+    dependencies:
+      '@chatbot/agent':
+        specifier: workspace:^
+        version: link:../agent
+      '@chatbot/providers':
+        specifier: workspace:^
+        version: link:../providers
 
   tests/contract:
     dependencies:
@@ -189,6 +213,9 @@ importers:
       '@chatbot/providers':
         specifier: workspace:^
         version: link:../../packages/providers
+      '@chatbot/support':
+        specifier: workspace:^
+        version: link:../../packages/support
       '@chatbot/worker':
         specifier: workspace:^
         version: link:../../apps/worker

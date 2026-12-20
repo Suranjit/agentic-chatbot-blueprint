@@ -7,7 +7,8 @@ CDK := pnpm --filter @chatbot/infra exec cdk
 .PHONY: help install check lint typecheck test synth \
         emulator-build emulator-up emulator-down \
         deploy-emulator test-emulator test-e2e test-browser up spike-emulator \
-        deploy-aws test-aws destroy-aws test-ollama
+        deploy-aws test-aws destroy-aws test-ollama \
+        eval eval-ollama eval-bedrock eval-tau2
 
 help: ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n",$$1,$$2}'
@@ -77,3 +78,21 @@ destroy-aws: ## Delete the data stack from AWS (non-prod stages only)
 	@[ "$(STAGE)" != "prod" ] || { echo "refusing to destroy prod"; exit 1; }
 	STAGE=$(STAGE) scripts/lane.sh aws scripts/empty-bucket.sh
 	scripts/lane.sh aws $(CDK) destroy -c target=aws -c stage=$(STAGE) --force
+
+# ── Evals ────────────────────────────────────────────────────────────────────────
+OLLAMA_MODEL ?= qwen3:30b
+BEDROCK_MODEL_ID ?= us.amazon.nova-lite-v1:0
+NUM_TASKS ?= 5
+
+eval: ## Support scenarios with the scripted model (must score 100%; runs in CI)
+	pnpm --filter @chatbot/evals eval
+
+eval-ollama: ## Support scenarios with a local model (OLLAMA_MODEL=qwen3:30b)
+	MODEL_PROVIDER=ollama OLLAMA_MODEL=$(OLLAMA_MODEL) pnpm --filter @chatbot/evals eval
+
+eval-bedrock: ## Support scenarios with Bedrock in your AWS account (BEDROCK_MODEL_ID=...)
+	scripts/lane.sh aws env MODEL_PROVIDER=bedrock BEDROCK_MODEL_ID=$(BEDROCK_MODEL_ID) \
+	  pnpm --filter @chatbot/evals eval
+
+eval-tau2: ## tau2-bench telecom tasks (AGENT_LLM=ollama_chat/qwen3:30b NUM_TASKS=5)
+	NUM_TASKS=$(NUM_TASKS) evals/tau2/run.sh

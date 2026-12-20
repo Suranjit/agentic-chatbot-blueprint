@@ -3,3 +3,7 @@ cdk.out
 dist
 coverage
 tests/contract/reports
+# Vendored upstream content: kept byte-for-byte
+packages/support/data/
+evals/reports/
+evals/.cache/

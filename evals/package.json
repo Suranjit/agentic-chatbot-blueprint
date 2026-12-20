@@ -1,0 +1,14 @@
+{
+  "name": "@chatbot/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "eval": "tsx src/run.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@chatbot/providers": "workspace:^",
+    "@chatbot/support": "workspace:^"
+  }
+}

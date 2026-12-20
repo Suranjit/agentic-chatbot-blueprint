@@ -5,7 +5,9 @@
 
 Build and test an agentic chatbot locally on [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/), then deploy the same code to a real AWS account.
 
-> **Status:** early. The chatbot runs end to end on the emulator: sign-in, streaming answers, a handbook search tool and citations. Deploying the app (not just its data stack) to AWS is next.
+The example agent is a Tier 2/3 support assistant for Kubernetes. It reads the ticket, inspects the customer's cluster, looks up the [Prometheus Operator runbooks](https://runbooks.prometheus-operator.dev/), finds the root cause, and escalates when the policy says so. It ships with graded evals.
+
+> **Status:** early. The chatbot runs end to end on the emulator: sign-in, streaming answers, the support agent with tools and cited runbooks, and evals. Deploying the app (not just its data stack) to AWS is next.
 
 ## How it works
 
@@ -27,13 +29,15 @@ pnpm install
 make up
 ```
 
-Open http://127.0.0.1:5173 and sign in with a demo user. `make up` prints the usernames and passwords (also saved in `.aws-emulator/demo-users.json`). Ask "Can I carry over unused leave?".
+Open http://127.0.0.1:5173 and sign in with a demo user. `make up` prints the usernames and passwords (also saved in `.aws-emulator/demo-users.json`). Pick a sample ticket, such as SUP-1001 (checkout keeps restarting).
+
+The default model is scripted: it replays a correct investigation for each of the 24 sample tickets, so you need no model to try it.
 
 Use a real local model instead of the scripted one:
 
 ```bash
-ollama pull qwen3:4b
-MODEL_PROVIDER=ollama OLLAMA_MODEL=qwen3:4b make up
+ollama pull qwen3:30b
+MODEL_PROVIDER=ollama OLLAMA_MODEL=qwen3:30b make up
 ```
 
 Run the tests:
@@ -44,6 +48,16 @@ make test-emulator   # AWS behavior contract tests
 make test-e2e        # API + worker end to end
 make test-browser    # the web app in Chromium
 ```
+
+## Evals
+
+```bash
+make eval                                 # 24 support scenarios, scripted model (runs in CI)
+make eval-ollama OLLAMA_MODEL=qwen3:30b   # the same scenarios with a real model
+make eval-tau2 NUM_TASKS=5                # τ²-bench telecom, the public benchmark
+```
+
+See [Evals](docs/evals.md).
 
 ## Deploy to AWS
 
@@ -61,9 +75,10 @@ Run `make help` to list all commands.
 ## Learn more
 
 - [Architecture](docs/architecture.md)
+- [Evals](docs/evals.md)
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). Third-party content is listed in [NOTICE](NOTICE).

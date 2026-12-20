@@ -19,3 +19,6 @@ tests/contract/reports/
 !.vscode/extensions.json
 test-results/
 playwright-report/
+# Eval reports and the tau2-bench checkout
+evals/reports/
+evals/.cache/

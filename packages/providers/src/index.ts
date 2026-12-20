@@ -8,3 +8,4 @@ export {
 } from './openai-compatible.js';
 export { BedrockModel, type BedrockModelOptions } from './bedrock.js';
 export { providerFromEnv } from './from-env.js';
+export { basicScript } from './scripts/basic.js';

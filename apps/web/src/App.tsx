@@ -7,7 +7,15 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { client, getConfig, type Citation, type PublicConfig, type Session } from './api';
+import {
+  client,
+  getConfig,
+  type Api,
+  type Citation,
+  type PublicConfig,
+  type Session,
+  type TicketSummary,
+} from './api';
 import { restore, signIn, signOut, type SignedIn } from './auth';
 import { useChat, type ChatTurn } from './useChat';
 
@@ -52,7 +60,7 @@ function SignIn({ cfg, onSignedIn }: { cfg: PublicConfig; onSignedIn: (u: Signed
   };
   return (
     <form className="signin" onSubmit={submit}>
-      <h1>Handbook assistant</h1>
+      <h1>Support desk assistant</h1>
       <label>
         Username
         <input name="username" autoComplete="username" required />
@@ -125,7 +133,7 @@ function Chat({ user, onSignOut }: { user: SignedIn; onSignOut: () => void }) {
         </footer>
       </aside>
       <main>
-        <Messages turns={turns} />
+        <Messages turns={turns} api={api} onPick={send} busy={busy} />
         {error && (
           <p className="error" role="alert">
             {error}
@@ -137,20 +145,23 @@ function Chat({ user, onSignOut }: { user: SignedIn; onSignOut: () => void }) {
   );
 }
 
-function Messages({ turns }: { turns: ChatTurn[] }) {
+function Messages({
+  turns,
+  api,
+  onPick,
+  busy,
+}: {
+  turns: ChatTurn[];
+  api: Api;
+  onPick: (text: string) => Promise<void>;
+  busy: boolean;
+}) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Braces matter: newer browsers return a Promise from scrollIntoView.
     void end.current?.scrollIntoView({ block: 'end' });
   }, [turns]);
-  if (turns.length === 0) {
-    return (
-      <div className="empty">
-        <h2>Ask about the employee handbook</h2>
-        <p>For example: “Can I carry over unused leave?”</p>
-      </div>
-    );
-  }
+  if (turns.length === 0) return <Tickets api={api} onPick={onPick} busy={busy} />;
   return (
     <div className="messages">
       {turns.map((t, i) => (
@@ -176,6 +187,11 @@ function Messages({ turns }: { turns: ChatTurn[] }) {
                     <details id={sourceId(t.turnId ?? `draft-${i}`, n)} data-testid="source">
                       <summary>{c.title}</summary>
                       {c.excerpt && <blockquote>{c.excerpt}</blockquote>}
+                      {c.url && (
+                        <a href={c.url} target="_blank" rel="noreferrer noopener">
+                          Open the full runbook ↗
+                        </a>
+                      )}
                     </details>
                   </li>
                 ))}
@@ -201,7 +217,47 @@ function openSource(id: string) {
   void el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
-/** Render `[doc:id]` markers as numbered links to the verified sources. */
+/** The sample tickets, offered when a chat is empty. */
+function Tickets({
+  api,
+  onPick,
+  busy,
+}: {
+  api: Api;
+  onPick: (text: string) => Promise<void>;
+  busy: boolean;
+}) {
+  const [tickets, setTickets] = useState<TicketSummary[]>([]);
+  useEffect(() => {
+    void api.listTickets().then(setTickets, () => undefined);
+  }, [api]);
+  return (
+    <div className="empty">
+      <h2>Tier 2/3 support desk</h2>
+      <p>Pick a ticket to investigate, or ask about an alert.</p>
+      <ul className="tickets" data-testid="tickets">
+        {tickets.map((t) => (
+          <li key={t.id}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onPick(`Please investigate ticket ${t.id}.`)}
+            >
+              <span className={`prio ${t.priority}`}>{t.priority}</span>
+              <strong>{t.id}</strong> {t.subject}
+              <small>{t.customer}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Render an answer: paragraphs, **bold**, `code`, and `[doc:id]` markers as numbered links to
+ * the verified sources. Markers for documents that were not retrieved are dropped.
+ */
 function Answer({
   text,
   citations,
@@ -211,30 +267,44 @@ function Answer({
   citations: Citation[];
   turnKey: string;
 }) {
-  const parts: ReactNode[] = [];
-  let last = 0;
-  for (const m of text.matchAll(/\s?\[doc:([^\]\s]+)\]/g)) {
-    parts.push(text.slice(last, m.index));
-    const n = citations.findIndex((c) => c.id === m[1]);
-    if (n >= 0) {
-      parts.push(
-        <sup key={m.index}>
-          <button
-            type="button"
-            className="cite"
-            title={citations[n]!.title}
-            aria-label={`Source ${n + 1}: ${citations[n]!.title}`}
-            onClick={() => openSource(sourceId(turnKey, n))}
-          >
-            [{n + 1}]
-          </button>
-        </sup>,
-      );
+  const inline = (para: string, pk: number) => {
+    const parts: ReactNode[] = [];
+    let last = 0;
+    for (const m of para.matchAll(/\s?\[doc:([^\]\s]+)\]|\*\*([^*]+)\*\*|`([^`]+)`/g)) {
+      parts.push(para.slice(last, m.index));
+      const key = `${pk}-${m.index}`;
+      if (m[2] !== undefined) parts.push(<strong key={key}>{m[2]}</strong>);
+      else if (m[3] !== undefined) parts.push(<code key={key}>{m[3]}</code>);
+      else {
+        const n = citations.findIndex((c) => c.id === m[1]);
+        if (n >= 0) {
+          parts.push(
+            <sup key={key}>
+              <button
+                type="button"
+                className="cite"
+                title={citations[n]!.title}
+                aria-label={`Source ${n + 1}: ${citations[n]!.title}`}
+                onClick={() => openSource(sourceId(turnKey, n))}
+              >
+                [{n + 1}]
+              </button>
+            </sup>,
+          );
+        }
+      }
+      last = m.index + m[0].length;
     }
-    last = m.index + m[0].length;
-  }
-  parts.push(text.slice(last));
-  return <p>{parts}</p>;
+    parts.push(para.slice(last));
+    return parts;
+  };
+  return (
+    <div className="answer-text">
+      {text.split(/\n{2,}/).map((p, i) => (
+        <p key={i}>{inline(p, i)}</p>
+      ))}
+    </div>
+  );
 }
 
 function Composer({
@@ -256,7 +326,7 @@ function Composer({
     <form className="composer" onSubmit={submit}>
       <input
         aria-label="Message"
-        placeholder="Ask a question…"
+        placeholder="Ask about a ticket, e.g. Please investigate ticket SUP-1001."
         value={text}
         onChange={(e) => setText(e.target.value)}
         maxLength={4000}

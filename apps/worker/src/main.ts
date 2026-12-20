@@ -1,11 +1,11 @@
 import { ChatStore, TurnQueue, loadResources, logger } from '@chatbot/core';
-import { providerFromEnv } from '@chatbot/providers';
+import { supportModelFromEnv } from '@chatbot/support';
 import { hostname } from 'node:os';
 import { runWorker } from './worker.js';
 
 const log = logger('worker');
 const res = await loadResources();
-const model = providerFromEnv();
+const model = supportModelFromEnv();
 const controller = new AbortController();
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => {

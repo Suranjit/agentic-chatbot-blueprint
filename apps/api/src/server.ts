@@ -16,6 +16,8 @@ export interface ApiDeps {
   log: Logger;
   /** Served to the web app: where and how to sign in. */
   publicConfig: { region: string; userPoolClientId: string; cognitoUrl: string };
+  /** Sample tickets the web app offers to investigate (signed-in users only). */
+  tickets?: TicketSummary[];
   /** SSE: how often to poll the journal, and the keep-alive interval. */
   pollMs?: number;
   keepAliveMs?: number;
@@ -26,6 +28,13 @@ declare module 'fastify' {
   interface FastifyRequest {
     principal: Principal;
   }
+}
+
+export interface TicketSummary {
+  id: string;
+  customer: string;
+  priority: string;
+  subject: string;
 }
 
 const MAX_TEXT = 4000;
@@ -75,6 +84,8 @@ export function buildServer(deps: ApiDeps) {
       return reply.code(201).send(s);
     },
   );
+
+  app.get('/v1/tickets', async () => ({ tickets: deps.tickets ?? [] }));
 
   app.get('/v1/sessions', async (req) => ({
     sessions: await deps.store.listSessions(req.principal),

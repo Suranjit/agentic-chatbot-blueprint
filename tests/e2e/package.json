@@ -18,6 +18,7 @@
     "@chatbot/auth": "workspace:^",
     "@chatbot/core": "workspace:^",
     "@chatbot/providers": "workspace:^",
+    "@chatbot/support": "workspace:^",
     "@chatbot/worker": "workspace:^"
   }
 }

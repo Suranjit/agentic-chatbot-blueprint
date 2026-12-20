@@ -17,11 +17,13 @@ export interface Session {
 }
 
 export interface Citation {
-  /** Document id, e.g. `handbook#leave-3`. */
+  /** Document id, e.g. `runbook:kubernetes/KubePodCrashLooping`. */
   id: string;
   title: string;
   /** The retrieved text the answer is based on. */
   excerpt?: string;
+  /** Where the full document lives. */
+  url?: string;
 }
 
 export interface Turn {

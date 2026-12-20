@@ -2,8 +2,8 @@ import { GetCallerIdentityCommand, STSClient } from '@aws-sdk/client-sts';
 import { buildServer } from '@chatbot/api';
 import { createCognitoVerifier } from '@chatbot/auth';
 import { ChatStore, TurnQueue, loadResources, logger, type Resources } from '@chatbot/core';
-import { ScriptedModel } from '@chatbot/providers';
-import { handbookScript } from '@chatbot/providers/scripts/handbook';
+import type { ModelProvider } from '@chatbot/providers';
+import { demoTickets, supportModelFromEnv } from '@chatbot/support';
 import { runWorker } from '@chatbot/worker';
 import type { AddressInfo } from 'node:net';
 import { createUser, idToken, type TestUser } from './users.js';
@@ -12,7 +12,7 @@ export interface Harness {
   res: Resources;
   store: ChatStore;
   queue: TurnQueue;
-  model: ScriptedModel;
+  model: ModelProvider;
   base: string;
   users: { alice: TestUser; carol: TestUser; bob: TestUser };
   tokens: { alice: string; carol: string; bob: string };
@@ -32,7 +32,7 @@ export async function startHarness(): Promise<Harness> {
   const queue = new TurnQueue(res.queueUrl);
   const log = logger('e2e');
   log.level = process.env.LOG_LEVEL ?? 'error';
-  const model = new ScriptedModel({ rules: handbookScript, chunkDelayMs: 20 });
+  const model = supportModelFromEnv({ MODEL_PROVIDER: 'scripted', SCRIPTED_CHUNK_DELAY_MS: '20' });
 
   const verify = createCognitoVerifier({
     region: res.region,
@@ -44,6 +44,12 @@ export async function startHarness(): Promise<Harness> {
     store,
     queue,
     log,
+    tickets: demoTickets().map(({ id, customer, priority, subject }) => ({
+      id,
+      customer,
+      priority,
+      subject,
+    })),
     verify: async (t) => {
       const id = await verify(t);
       return { tenant: id.tenant, subject: id.subject };

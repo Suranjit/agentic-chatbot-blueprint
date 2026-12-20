@@ -1,11 +1,6 @@
 import type { ChatMessage, ModelProvider, ToolCall } from '@chatbot/providers';
 import type { Source, Tool } from './tools.js';
 
-export const SYSTEM_PROMPT = `You are a helpful assistant for questions about the company's employee handbook.
-Use the search_handbook tool to look up policies before answering policy questions.
-Answer only from the sections you retrieved. Cite each section you use as [doc:<id>], for example [doc:handbook#leave-1].
-If the handbook does not cover the question, say so.`;
-
 export interface AgentSink {
   text(delta: string): Promise<void>;
   toolCall(call: ToolCall): Promise<void>;
@@ -14,6 +9,8 @@ export interface AgentSink {
 
 export interface RunAgentOptions {
   model: ModelProvider;
+  /** The system prompt: the agent's instructions and policy. */
+  system: string;
   tools: Tool[];
   /** Earlier turns of the session, oldest first. */
   history: { user: string; assistant: string }[];
@@ -50,7 +47,7 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
     let text = '';
     const calls: ToolCall[] = [];
     for await (const e of opts.model.generate({
-      system: SYSTEM_PROMPT,
+      system: opts.system,
       messages,
       // On the last step the model must answer with what it has.
       ...(lastStep ? {} : { tools: opts.tools.map((t) => t.spec) }),

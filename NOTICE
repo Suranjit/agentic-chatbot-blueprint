@@ -1,0 +1,14 @@
+Agentic Chatbot Blueprint
+Copyright 2026 The Agentic Chatbot Blueprint authors
+
+This product includes software and content developed by third parties:
+
+- Prometheus Operator runbooks (https://github.com/prometheus-operator/runbooks),
+  Apache License 2.0. Vendored unmodified in
+  packages/support/data/prometheus-operator-runbooks/ (see LICENSE and SOURCE.md there).
+
+- τ²-bench (https://github.com/sierra-research/tau2-bench), MIT License. Not included in
+  this repository: evals/tau2/run.sh downloads it at a pinned commit when you run it.
+
+The support tickets, customers and cluster snapshots in packages/support/src/scenarios.ts are
+fictional and written for this project.

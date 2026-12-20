@@ -2,7 +2,7 @@ import { BedrockModel } from './bedrock.js';
 import { ollama } from './openai-compatible.js';
 import { ScriptedModel } from './scripted.js';
 import type { ModelProvider } from './types.js';
-import { handbookScript } from './scripts/handbook.js';
+import { basicScript } from './scripts/basic.js';
 
 /**
  * Select the model by configuration, never by code branches (docs/architecture.md):
@@ -18,7 +18,7 @@ export function providerFromEnv(env: NodeJS.ProcessEnv = process.env): ModelProv
   switch (kind) {
     case 'scripted':
       return new ScriptedModel({
-        rules: handbookScript,
+        rules: basicScript(),
         chunkDelayMs: Number(env.SCRIPTED_CHUNK_DELAY_MS ?? 30),
         streaming: env.SCRIPTED_STREAMING !== 'false',
       });
