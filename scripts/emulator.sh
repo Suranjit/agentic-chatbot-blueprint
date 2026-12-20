@@ -53,7 +53,12 @@ case "${1:-}" in
     mkdir -p "$STATE_DIR" # create first, or Docker creates it owned by root
     docker network create aws-emulator >/dev/null 2>&1 || true
     docker rm -f "$NAME" >/dev/null 2>&1 || true
-    docker run -d --rm --name "$NAME" \
+    # On a Linux host the mounted state dir belongs to the caller: run as that user so the
+    # emulator can write to it. Docker Desktop (macOS/Windows) maps ownership itself.
+    USER_ARGS=()
+    if [ "$(uname -s)" = "Linux" ]; then USER_ARGS=(--user "$(id -u):$(id -g)"); fi
+    # No --rm: a container that exits early keeps its logs for the error report below.
+    docker run -d --name "$NAME" ${USER_ARGS[@]+"${USER_ARGS[@]}"} \
       --network aws-emulator \
       --cap-drop ALL --security-opt no-new-privileges --read-only \
       -e EMULATOR_TELEMETRY="$TELEMETRY" \
@@ -74,7 +79,7 @@ case "${1:-}" in
     exit 1
     ;;
   down)
-    docker stop "$NAME" >/dev/null 2>&1 && echo "stopped $NAME" || echo "$NAME not running"
+    docker rm -f "$NAME" >/dev/null 2>&1 && echo "stopped $NAME" || echo "$NAME not running"
     ;;
   env)
     echo "$ENV_FILE"
