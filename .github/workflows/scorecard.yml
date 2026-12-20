@@ -11,8 +11,12 @@ permissions: read-all
 
 jobs:
   analysis:
+    # Scorecard publishing needs a public repo (or GitHub Advanced Security).
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
+      actions: read
+      contents: read
       security-events: write
       id-token: write
     steps:

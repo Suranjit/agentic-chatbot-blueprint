@@ -12,9 +12,12 @@ permissions:
 
 jobs:
   analyze:
+    # Code scanning and dependency review need a public repo (or GitHub Advanced Security).
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
+      actions: read
       contents: read
       security-events: write
     steps:
