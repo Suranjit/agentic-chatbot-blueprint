@@ -23,6 +23,13 @@ test('answers a handbook question with a tool step and a cited source', async ({
   await expect(answer).toHaveAttribute('data-status', 'completed', { timeout: 30_000 });
   await expect(answer).toContainText('five days');
   await expect(answer.getByTestId('sources')).toContainText('Carrying over unused leave');
+
+  // Clicking the citation opens the source and shows the handbook text it came from.
+  const source = answer.getByTestId('source').first();
+  await expect(source).not.toHaveAttribute('open', '');
+  await answer.getByRole('button', { name: /^Source 1:/ }).click();
+  await expect(source).toHaveAttribute('open', '');
+  await expect(source).toContainText('Carried-over days must be used by 31 March');
 });
 
 test('a reload in the middle of an answer resumes the stream', async ({ page }) => {

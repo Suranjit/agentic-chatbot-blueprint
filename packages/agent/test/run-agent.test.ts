@@ -52,7 +52,11 @@ describe('runAgent', () => {
     expect(res.text).toContain('five days');
     expect(r.text()).toBe(res.text);
     expect(res.citations).toEqual([
-      { id: 'handbook#leave-3', title: 'Carrying over unused leave' },
+      {
+        id: 'handbook#leave-3',
+        title: 'Carrying over unused leave',
+        excerpt: expect.stringContaining('up to five days'),
+      },
     ]);
   });
 

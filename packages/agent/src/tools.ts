@@ -4,6 +4,8 @@ import { searchHandbook } from './handbook.js';
 export interface Source {
   id: string;
   title: string;
+  /** The retrieved text, shown to the user when they open the citation. */
+  excerpt?: string;
 }
 
 export interface ToolResult {
@@ -41,7 +43,7 @@ export const searchHandbookTool: Tool = {
     const hits = searchHandbook(query, topK);
     return {
       content: JSON.stringify(hits.map((h) => ({ id: h.id, title: h.title, text: h.text }))),
-      sources: hits.map((h) => ({ id: h.id, title: h.title })),
+      sources: hits.map((h) => ({ id: h.id, title: h.title, excerpt: h.text })),
       summary: hits.length
         ? `Found ${hits.map((h) => h.title).join(', ')}`
         : 'No matching sections',

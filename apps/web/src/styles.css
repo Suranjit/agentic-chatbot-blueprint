@@ -199,8 +199,39 @@ main {
 }
 
 sup {
-  color: var(--accent);
   margin-left: 0.15rem;
+}
+
+.cite {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-size: inherit;
+}
+
+.cite:hover {
+  text-decoration: underline;
+}
+
+.sources summary {
+  cursor: pointer;
+}
+
+.sources blockquote {
+  margin: 0.35rem 0 0.25rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--border);
+  color: var(--text);
+}
+
+.sources details {
+  border-radius: 6px;
+  transition: background 0.3s;
+}
+
+.sources details.flash {
+  background: #eef3ff;
 }
 
 .sources {

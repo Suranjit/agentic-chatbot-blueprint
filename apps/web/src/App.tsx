@@ -164,15 +164,20 @@ function Messages({ turns }: { turns: ChatTurn[] }) {
               </div>
             ))}
             {t.text ? (
-              <Answer text={t.text} citations={t.citations} />
+              <Answer text={t.text} citations={t.citations} turnKey={t.turnId ?? `draft-${i}`} />
             ) : (
               t.status !== 'failed' && <span className="typing">Thinking…</span>
             )}
             {t.status === 'failed' && <p className="error">{t.error}</p>}
             {t.citations.length > 0 && (
               <ol className="sources" data-testid="sources">
-                {t.citations.map((c) => (
-                  <li key={c.id}>{c.title}</li>
+                {t.citations.map((c, n) => (
+                  <li key={c.id}>
+                    <details id={sourceId(t.turnId ?? `draft-${i}`, n)} data-testid="source">
+                      <summary>{c.title}</summary>
+                      {c.excerpt && <blockquote>{c.excerpt}</blockquote>}
+                    </details>
+                  </li>
                 ))}
               </ol>
             )}
@@ -184,14 +189,48 @@ function Messages({ turns }: { turns: ChatTurn[] }) {
   );
 }
 
-/** Render `[doc:id]` markers as numbered references to the verified sources. */
-function Answer({ text, citations }: { text: string; citations: Citation[] }) {
+const sourceId = (turnKey: string, n: number) => `src-${turnKey}-${n}`;
+
+/** Open a source under the answer and bring it into view. */
+function openSource(id: string) {
+  const el = document.getElementById(id);
+  if (!(el instanceof HTMLDetailsElement)) return;
+  el.open = true;
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1200);
+  void el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+/** Render `[doc:id]` markers as numbered links to the verified sources. */
+function Answer({
+  text,
+  citations,
+  turnKey,
+}: {
+  text: string;
+  citations: Citation[];
+  turnKey: string;
+}) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(/\s?\[doc:([^\]\s]+)\]/g)) {
     parts.push(text.slice(last, m.index));
     const n = citations.findIndex((c) => c.id === m[1]);
-    if (n >= 0) parts.push(<sup key={m.index}>[{n + 1}]</sup>);
+    if (n >= 0) {
+      parts.push(
+        <sup key={m.index}>
+          <button
+            type="button"
+            className="cite"
+            title={citations[n]!.title}
+            aria-label={`Source ${n + 1}: ${citations[n]!.title}`}
+            onClick={() => openSource(sourceId(turnKey, n))}
+          >
+            [{n + 1}]
+          </button>
+        </sup>,
+      );
+    }
     last = m.index + m[0].length;
   }
   parts.push(text.slice(last));

@@ -1,6 +1,7 @@
 export interface Citation {
   id: string;
   title: string;
+  excerpt?: string;
 }
 
 export interface Session {

@@ -20,6 +20,8 @@ export interface Citation {
   /** Document id, e.g. `handbook#leave-3`. */
   id: string;
   title: string;
+  /** The retrieved text the answer is based on. */
+  excerpt?: string;
 }
 
 export interface Turn {

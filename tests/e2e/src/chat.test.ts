@@ -57,7 +57,11 @@ describe('chat end to end', () => {
     expect(done.text).toBe(streamed);
     expect(done.text).toContain('five days');
     expect(done.citations).toEqual([
-      { id: 'handbook#leave-3', title: 'Carrying over unused leave' },
+      {
+        id: 'handbook#leave-3',
+        title: 'Carrying over unused leave',
+        excerpt: expect.stringContaining('up to five days'),
+      },
     ]);
 
     // The session view reflects the committed turn, and the slot is free again.
