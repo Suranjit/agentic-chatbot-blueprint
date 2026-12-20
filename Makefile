@@ -64,4 +64,5 @@ test-aws: ## Contract tests (+ Bedrock if BEDROCK_MODEL_ID is set) against AWS
 
 destroy-aws: ## Delete the data stack from AWS (non-prod stages only)
 	@[ "$(STAGE)" != "prod" ] || { echo "refusing to destroy prod"; exit 1; }
+	STAGE=$(STAGE) scripts/lane.sh aws scripts/empty-bucket.sh
 	scripts/lane.sh aws $(CDK) destroy -c target=aws -c stage=$(STAGE) --force
