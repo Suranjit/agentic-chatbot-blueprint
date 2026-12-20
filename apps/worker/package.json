@@ -1,0 +1,19 @@
+{
+  "name": "@chatbot/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@chatbot/agent": "workspace:^",
+    "@chatbot/core": "workspace:^",
+    "@chatbot/providers": "workspace:^"
+  }
+}

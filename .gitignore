@@ -17,3 +17,5 @@ tests/contract/reports/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+test-results/
+playwright-report/

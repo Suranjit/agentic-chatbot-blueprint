@@ -6,7 +6,7 @@ CDK := pnpm --filter @chatbot/infra exec cdk
 
 .PHONY: help install check lint typecheck test synth \
         emulator-build emulator-up emulator-down \
-        deploy-emulator test-emulator spike-emulator \
+        deploy-emulator test-emulator test-e2e test-browser up spike-emulator \
         deploy-aws test-aws destroy-aws test-ollama
 
 help: ## Show targets
@@ -46,6 +46,17 @@ deploy-emulator: ## cdk bootstrap + deploy the data stack to the emulator
 
 test-emulator: ## Contract tests against the emulator
 	STAGE=$(STAGE) scripts/lane.sh emulator pnpm test:contract
+
+up: ## Run the chatbot locally: emulator, deploy, demo users, API, worker, web
+	scripts/emulator.sh ensure
+	$(MAKE) --no-print-directory deploy-emulator >/dev/null
+	STAGE=$(STAGE) scripts/lane.sh emulator scripts/dev.sh
+
+test-e2e: ## End-to-end chat tests (API + worker) against the emulator
+	STAGE=$(STAGE) scripts/lane.sh emulator pnpm --filter @chatbot/e2e-tests test
+
+test-browser: ## Browser tests (Playwright) against a locally running stack it starts itself
+	STAGE=$(STAGE) scripts/lane.sh emulator pnpm --filter @chatbot/e2e-tests test:browser
 
 spike-emulator: emulator-up deploy-emulator test-emulator ## Fresh emulator → deploy → contract tests
 

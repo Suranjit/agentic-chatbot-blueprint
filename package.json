@@ -13,12 +13,13 @@
     "typecheck": "pnpm -r run typecheck",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "pnpm -r --filter !@chatbot/contract-tests run test",
+    "test": "pnpm -r --filter !@chatbot/contract-tests --filter !@chatbot/e2e-tests run test",
     "test:contract": "pnpm --filter @chatbot/contract-tests run test",
     "synth": "pnpm --filter @chatbot/infra run synth"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",

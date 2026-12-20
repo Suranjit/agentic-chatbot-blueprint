@@ -1,6 +1,6 @@
 # Architecture
 
-## Request flow (planned)
+## Request flow
 
 ```
 browser ──POST turn──▶ api ──transaction──▶ DynamoDB
@@ -17,6 +17,30 @@ browser ──POST turn──▶ api ──transaction──▶ DynamoDB
 | Resumable streaming  | Answer chunks are journaled; SSE resumes from the last event ID |
 | Pluggable agent loop | Swappable orchestrator and model provider                       |
 | Auth                 | Cognito tokens, verified with keys found through OIDC discovery |
+
+## Code
+
+| Path                 | What                                                                  |
+| -------------------- | --------------------------------------------------------------------- |
+| `apps/web`           | React chat page: sign-in, sessions, streaming answers, sources        |
+| `apps/api`           | Fastify API: sessions, turn admission, SSE event stream               |
+| `apps/worker`        | SQS consumer: claims a turn, runs the agent, journals output, commits |
+| `packages/core`      | DynamoDB and SQS access: admission, lease, journal, outbox            |
+| `packages/agent`     | Agent loop, handbook search tool, citation checks                     |
+| `packages/providers` | Model providers: scripted, Ollama, Bedrock                            |
+| `packages/auth`      | Cognito token verification                                            |
+| `infra`              | CDK app                                                               |
+| `tests/contract`     | AWS behaviors the design relies on, run on the emulator and on AWS    |
+| `tests/e2e`          | API + worker end-to-end tests, and browser tests                      |
+
+## A turn, step by step
+
+1. **Admit.** `POST /v1/sessions/:id/turns` with an `Idempotency-Key`. One transaction writes the turn, a receipt for the key, the session's active-turn slot and an outbox item. A retry gets the same turn back; a second message while one is running gets `409`.
+2. **Dispatch.** The API sends the turn to SQS. If that fails, the worker's outbox sweep sends it later.
+3. **Claim.** A worker takes a lease on the turn and gets a fence number. Every write it makes afterwards checks that fence, so a stalled worker that lost the turn can't write anything.
+4. **Run.** The agent calls the model and tools. Text, tool calls and tool results go to the journal as numbered events.
+5. **Stream.** `GET .../events` replays the journal after `Last-Event-ID` and follows it live, so a reconnect continues where it stopped.
+6. **Commit.** One transaction stores the answer, writes the final event and frees the session.
 
 ## Stacks
 

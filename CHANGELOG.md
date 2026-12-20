@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Milestone 1, first working chatbot (on the emulator):
+  - Web app (React): sign-in, sessions, streaming answers with tool steps and cited sources; a reload resumes a running answer.
+  - API (Fastify): sessions, idempotent turn admission, one running turn per session, SSE stream with `Last-Event-ID` resume.
+  - Worker: SQS consumer with fenced leases, journaled output, exactly-once commit, outbox sweep and failover.
+  - Agent loop with a handbook search tool; citations limited to retrieved documents.
+  - `make up` runs everything locally with demo users; `make test-e2e` and `make test-browser`.
 - Milestone 0 spike:
   - CDK `DataStack`, deployable to AWS Emulator and to AWS with `cdk deploy`.
   - AWS behavior contract suite for DynamoDB admission transactions, fenced leases, journal and GSI queries, SQS redelivery and DLQ, S3, Secrets Manager and Cognito.

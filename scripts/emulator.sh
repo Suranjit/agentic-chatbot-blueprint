@@ -2,7 +2,8 @@
 # Manage the local AWS Emulator container used by the emulator test lane.
 #
 #   scripts/emulator.sh build   # build the image from the latest LTS package (no cache)
-#   scripts/emulator.sh up      # start on 127.0.0.1:$EMULATOR_PORT and wait for health
+#   scripts/emulator.sh up      # (re)start on 127.0.0.1:$EMULATOR_PORT and wait for health
+#   scripts/emulator.sh ensure  # start only if it is not already running
 #   scripts/emulator.sh down    # stop (drops all emulator state)
 #   scripts/emulator.sh env     # print the path of the env file that points AWS clients at it
 #   scripts/emulator.sh version # print the emulator version inside the image
@@ -78,6 +79,15 @@ case "${1:-}" in
     docker logs "$NAME" >&2 || true
     exit 1
     ;;
+  ensure)
+    # Start only if not already healthy: keeps the running emulator's state.
+    if curl -sf --cacert "$STATE_DIR/ca.pem" "https://127.0.0.1:${PORT}/__admin/health" >/dev/null 2>&1; then
+      write_env_file
+      echo "AWS Emulator already up on https://127.0.0.1:${PORT}"
+    else
+      "$0" up
+    fi
+    ;;
   down)
     docker rm -f "$NAME" >/dev/null 2>&1 && echo "stopped $NAME" || echo "$NAME not running"
     ;;
@@ -88,7 +98,7 @@ case "${1:-}" in
     docker run --rm "$IMAGE" -v
     ;;
   *)
-    sed -n '2,13p' "$0"
+    sed -n '2,14p' "$0"
     exit 2
     ;;
 esac

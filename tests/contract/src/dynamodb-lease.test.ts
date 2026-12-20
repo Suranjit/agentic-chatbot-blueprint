@@ -7,6 +7,8 @@ import {
   DynamoDBClient,
   GetItemCommand,
   PutItemCommand,
+  TransactWriteItemsCommand,
+  TransactionCanceledException,
   UpdateItemCommand,
 } from '@aws-sdk/client-dynamodb';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -107,5 +109,78 @@ describe('dynamodb: fenced lease', () => {
     await expect(ddb.send(claim(key, 99, 'w3'))).rejects.toBeInstanceOf(
       ConditionalCheckFailedException,
     );
+  });
+
+  it('increments the fence atomically and lets a claim take over only an expired lease', async () => {
+    const key = await newTurn('increment');
+    // The worker's claim: fence = fence + 1, allowed for a queued turn or an expired lease.
+    const take = (owner: string, leaseUntil: number) =>
+      ddb.send(
+        new UpdateItemCommand({
+          TableName: table,
+          Key: key,
+          UpdateExpression:
+            'SET leaseFence = if_not_exists(leaseFence, :zero) + :one, leaseOwner = :w, leaseUntil = :until, #st = :running',
+          ConditionExpression: '#st = :accepted OR (#st = :running AND leaseUntil < :now)',
+          ExpressionAttributeNames: { '#st': 'status' },
+          ExpressionAttributeValues: {
+            ':zero': n(0),
+            ':one': n(1),
+            ':w': s(owner),
+            ':until': n(leaseUntil),
+            ':now': n(Date.now()),
+            ':accepted': s('accepted'),
+            ':running': s('running'),
+          },
+          ReturnValues: 'ALL_NEW',
+        }),
+      );
+    expect((await take('w1', Date.now() - 1)).Attributes?.leaseFence?.N).toBe('1');
+    expect((await take('w2', Date.now() + 60_000)).Attributes?.leaseFence?.N).toBe('2');
+    // w2's lease is live: nobody else can take the turn.
+    await expect(take('w3', Date.now() + 60_000)).rejects.toBeInstanceOf(
+      ConditionalCheckFailedException,
+    );
+  });
+
+  it('a ConditionCheck on the fence blocks a stale worker from writing elsewhere', async () => {
+    const key = await newTurn('journal-fence');
+    await ddb.send(claim(key, 2, 'w2'));
+    const write = (fence: number, seq: string) =>
+      ddb.send(
+        new TransactWriteItemsCommand({
+          TransactItems: [
+            {
+              ConditionCheck: {
+                TableName: table,
+                Key: key,
+                ConditionExpression: 'leaseFence = :f',
+                ExpressionAttributeValues: { ':f': n(fence) },
+              },
+            },
+            {
+              Put: {
+                TableName: table,
+                Item: { pk: s(`JOURNAL#${runId}-fence`), sk: s(seq), fence: n(fence) },
+                ConditionExpression: 'attribute_not_exists(pk)',
+              },
+            },
+          ],
+        }),
+      );
+    const stale = await write(1, 'SEQ#1').catch((e: unknown) => e);
+    expect(stale).toBeInstanceOf(TransactionCanceledException);
+    expect((stale as TransactionCanceledException).CancellationReasons?.map((r) => r.Code)).toEqual(
+      ['ConditionalCheckFailed', 'None'],
+    );
+    await write(2, 'SEQ#1');
+    const { Item } = await ddb.send(
+      new GetItemCommand({
+        TableName: table,
+        Key: { pk: s(`JOURNAL#${runId}-fence`), sk: s('SEQ#1') },
+        ConsistentRead: true,
+      }),
+    );
+    expect(Item?.fence?.N).toBe('2');
   });
 });

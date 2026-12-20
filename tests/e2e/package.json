@@ -1,0 +1,23 @@
+{
+  "name": "@chatbot/e2e-tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1189.0",
+    "@aws-sdk/client-sts": "^3.1189.0"
+  },
+  "devDependencies": {
+    "@chatbot/agent": "workspace:^",
+    "@chatbot/api": "workspace:^",
+    "@chatbot/auth": "workspace:^",
+    "@chatbot/core": "workspace:^",
+    "@chatbot/providers": "workspace:^",
+    "@chatbot/worker": "workspace:^"
+  }
+}

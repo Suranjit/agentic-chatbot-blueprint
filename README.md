@@ -5,7 +5,7 @@
 
 Build and test an agentic chatbot locally on [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/), then deploy the same code to a real AWS account.
 
-> **Status:** early. The infrastructure, model providers and contract tests work. The chat API and UI are next.
+> **Status:** early. The chatbot runs end to end on the emulator: sign-in, streaming answers, a handbook search tool and citations. Deploying the app (not just its data stack) to AWS is next.
 
 ## How it works
 
@@ -16,22 +16,33 @@ Build and test an agentic chatbot locally on [AWS Emulator](https://docs.aws.ama
 | Code      | Same                       | Same                |
 | Tests     | Same contract tests        | Same contract tests |
 
+A question goes from the web app to the API, which stores it in DynamoDB and queues it in SQS. A worker runs the agent (model plus tools), and the answer streams back to the browser as it is written.
+
 ## Run locally
 
 Requirements: Docker, Node.js 24, pnpm, AWS CLI. You don't need an AWS account.
 
 ```bash
 pnpm install
-make emulator-up       # start AWS Emulator
-make deploy-emulator   # deploy the stack
-make test-emulator     # run the contract tests
+make up
 ```
 
-Optional, with a real local model:
+Open http://127.0.0.1:5173 and sign in with a demo user. `make up` prints the usernames and passwords (also saved in `.aws-emulator/demo-users.json`). Ask "Can I carry over unused leave?".
+
+Use a real local model instead of the scripted one:
 
 ```bash
 ollama pull qwen3:4b
-OLLAMA_MODEL=qwen3:4b make test-ollama
+MODEL_PROVIDER=ollama OLLAMA_MODEL=qwen3:4b make up
+```
+
+Run the tests:
+
+```bash
+make check           # lint, typecheck, unit tests (no emulator needed)
+make test-emulator   # AWS behavior contract tests
+make test-e2e        # API + worker end to end
+make test-browser    # the web app in Chromium
 ```
 
 ## Deploy to AWS
