@@ -62,6 +62,13 @@ describe('DataStack', () => {
     });
   });
 
+  it('enables authenticator-app MFA on AWS', () => {
+    synth('aws').hasResourceProperties('AWS::Cognito::UserPool', {
+      MfaConfiguration: 'OPTIONAL',
+      EnabledMfas: ['SOFTWARE_TOKEN_MFA'],
+    });
+  });
+
   it('retains data and disables password auth in prod', () => {
     const t = synth('aws', 'prod');
     t.hasResource('AWS::DynamoDB::GlobalTable', { DeletionPolicy: 'Retain' });

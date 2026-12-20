@@ -106,8 +106,12 @@ export class DataStack extends Stack {
         requireUppercase: true,
         requireSymbols: false,
       },
-      mfa: cognito.Mfa.OPTIONAL,
-      mfaSecondFactor: { sms: false, otp: true },
+      // Workaround: AWS Emulator 1.0.1340 rejects a CloudFormation user pool with
+      // authenticator-app-only MFA (it asks for SMS config, which real AWS does not).
+      // Remove the emulator branch once the emulator is fixed. See docs/emulator-compatibility.md.
+      ...(props.target === 'aws'
+        ? { mfa: cognito.Mfa.OPTIONAL, mfaSecondFactor: { sms: false, otp: true } }
+        : { mfa: cognito.Mfa.OFF }),
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
       customAttributes: {
         tenant: new cognito.StringAttribute({ mutable: false, minLen: 1, maxLen: 64 }),

@@ -8,7 +8,8 @@ export interface CognitoVerifierOptions {
   /**
    * Base URL that serves the pool's OIDC discovery document. Defaults to the real Cognito
    * issuer. With AWS Emulator set it to `AWS_ENDPOINT_URL`: the emulator signs tokens with the
-   * real issuer string but serves discovery and keys itself.
+   * real issuer string but serves discovery and keys itself (and, since 1.0.1340, names its own
+   * URL as the discovery issuer).
    */
   endpointUrl?: string | undefined;
   /** Injected for tests. */
@@ -42,6 +43,9 @@ export function createCognitoVerifier(opts: CognitoVerifierOptions) {
     ? `${opts.endpointUrl.replace(/\/+$/, '')}/${opts.userPoolId}`
     : issuer;
   const doFetch = opts.fetch ?? fetch;
+  // On AWS discovery must name the real issuer. On the emulator it may instead name the
+  // endpoint's own URL for the pool; tokens are still checked against the real issuer below.
+  const allowedDiscoveryIssuers = new Set([issuer, discoveryBase]);
 
   let jwks: Promise<ReturnType<typeof createRemoteJWKSet>> | undefined;
   const keys = () =>
@@ -49,10 +53,13 @@ export function createCognitoVerifier(opts: CognitoVerifierOptions) {
       const res = await doFetch(`${discoveryBase}/.well-known/openid-configuration`);
       if (!res.ok) throw new Error(`OIDC discovery failed: HTTP ${res.status}`);
       const doc = (await res.json()) as { issuer?: string; jwks_uri?: string };
-      if (doc.issuer !== issuer) {
+      if (!doc.issuer || !allowedDiscoveryIssuers.has(doc.issuer)) {
         throw new Error(`OIDC discovery issuer mismatch: expected ${issuer}, got ${doc.issuer}`);
       }
       if (!doc.jwks_uri) throw new Error('OIDC discovery document has no jwks_uri');
+      if (new URL(doc.jwks_uri).origin !== new URL(discoveryBase).origin) {
+        throw new Error(`OIDC discovery jwks_uri is on another host: ${doc.jwks_uri}`);
+      }
       return createRemoteJWKSet(new URL(doc.jwks_uri), { [customFetch]: doFetch });
     })().catch((err: unknown) => {
       jwks = undefined; // retry discovery on the next call

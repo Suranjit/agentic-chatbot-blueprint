@@ -1,6 +1,6 @@
 # Emulator compatibility
 
-Tested on AWS Emulator v1.0.1217 (2026-12-13). Contract tests: 20/20 pass on the emulator. Not yet run on AWS.
+Tested on AWS Emulator v1.0.1340 (2026-12-20). Contract tests: 20/20 pass on the emulator. Not yet run on AWS.
 
 | Behavior                               | Service         | Result           |
 | -------------------------------------- | --------------- | ---------------- |
@@ -17,7 +17,8 @@ Tested on AWS Emulator v1.0.1217 (2026-12-13). Contract tests: 20/20 pass on the
 ## Known differences
 
 - **Bedrock:** not reliable on the emulator, so local runs use a scripted model or Ollama.
-- **Cognito keys:** tokens name the real AWS issuer, but the emulator serves the keys itself. `@chatbot/auth` fetches them from the configured endpoint, so no request leaks to real AWS.
+- **Cognito keys:** tokens name the real AWS issuer, but the emulator serves the keys itself. Since 1.0.1340 its discovery document also names the emulator URL as issuer. `@chatbot/auth` fetches keys only from the configured endpoint and still checks tokens against the real issuer, so no request leaks to real AWS.
+- **Cognito MFA (workaround):** AWS Emulator 1.0.1340 fails to deploy a user pool with authenticator-app-only MFA. The emulator lane turns MFA off until this is fixed; AWS keeps it on.
 - **S3:** very large single uploads (32 MiB) fail. The template keeps objects small.
 
 Re-run the checks after each emulator release and update this page.

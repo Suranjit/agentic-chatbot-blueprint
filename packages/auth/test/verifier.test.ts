@@ -18,12 +18,16 @@ beforeAll(async () => {
 });
 
 /** A fake endpoint serving discovery + JWKS, recording every URL requested. */
-function fakeFetch(seen: string[], discoveryIssuer = issuer): typeof fetch {
+function fakeFetch(
+  seen: string[],
+  discoveryIssuer = issuer,
+  jwksUri = `${endpoint}/${pool}/jwks`,
+): typeof fetch {
   return (async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input);
     seen.push(url);
     if (url === `${endpoint}/${pool}/.well-known/openid-configuration`) {
-      return Response.json({ issuer: discoveryIssuer, jwks_uri: `${endpoint}/${pool}/jwks` });
+      return Response.json({ issuer: discoveryIssuer, jwks_uri: jwksUri });
     }
     if (url === `${endpoint}/${pool}/jwks`) return Response.json({ keys: [jwk] });
     return new Response('not found', { status: 404 });
@@ -108,5 +112,27 @@ describe('createCognitoVerifier', () => {
       fetch: fakeFetch([], 'https://evil.example/pool'),
     });
     await expect(verify(await token(idClaims))).rejects.toThrow(/issuer mismatch/);
+  });
+
+  it('accepts discovery that names the endpoint as issuer (AWS Emulator 1.0.1340+)', async () => {
+    const verify = createCognitoVerifier({
+      region,
+      userPoolId: pool,
+      clientId,
+      endpointUrl: endpoint,
+      fetch: fakeFetch([], `${endpoint}/${pool}`),
+    });
+    await expect(verify(await token(idClaims))).resolves.toMatchObject({ tenant: 'tenant-a' });
+  });
+
+  it('refuses keys hosted on another origin than the discovery endpoint', async () => {
+    const verify = createCognitoVerifier({
+      region,
+      userPoolId: pool,
+      clientId,
+      endpointUrl: endpoint,
+      fetch: fakeFetch([], issuer, 'https://evil.example/jwks'),
+    });
+    await expect(verify(await token(idClaims))).rejects.toThrow(/another host/);
   });
 });
