@@ -1,15 +1,14 @@
-import { runAgent } from '@chatbot/agent';
+import { runAgent, type AgentProfile } from '@chatbot/agent';
 import type { ChatStore, JournalEventBody, Logger, TurnMessage } from '@chatbot/core';
 import { ProviderError, type ModelProvider } from '@chatbot/providers';
-import { supportAgent, type AgentProfile } from '@chatbot/support';
 
 export interface ProcessDeps {
   store: ChatStore;
   model: ModelProvider;
   log: Logger;
   workerId: string;
-  /** The agent's prompt and tools. Defaults to the Tier 2/3 support agent. */
-  agent?: AgentProfile;
+  /** The agent to run: its prompt, tools and step limit. */
+  agent: AgentProfile;
   leaseMs?: number;
   /** How often text deltas are flushed to the journal. */
   flushMs?: number;
@@ -25,8 +24,6 @@ export type ProcessOutcome =
   | 'retry';
 
 class LeaseLost extends Error {}
-
-const defaultAgent = supportAgent();
 
 /**
  * Run one turn: claim it, stream the agent's output to the journal, then commit the result.
@@ -99,12 +96,11 @@ export async function processTurn(
       .slice(-10)
       .map((t) => ({ user: t.userText, assistant: t.answerText! }));
 
-    const agent = deps.agent ?? defaultAgent;
     const result = await runAgent({
       model: deps.model,
-      system: agent.system,
-      tools: agent.tools(),
-      maxSteps: agent.maxSteps,
+      system: deps.agent.system,
+      tools: deps.agent.tools(),
+      maxSteps: deps.agent.maxSteps,
       history,
       userText: turn.userText,
       signal: abort.signal,

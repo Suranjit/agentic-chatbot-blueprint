@@ -1,5 +1,6 @@
 import type { ChatStore, Logger, TurnQueue } from '@chatbot/core';
 import { parseTurnMessage } from '@chatbot/core';
+import type { AgentProfile } from '@chatbot/agent';
 import type { ModelProvider } from '@chatbot/providers';
 import { processTurn } from './process-turn.js';
 
@@ -7,6 +8,7 @@ export interface WorkerOptions {
   store: ChatStore;
   queue: TurnQueue;
   model: ModelProvider;
+  agent: AgentProfile;
   log: Logger;
   workerId: string;
   concurrency?: number;
@@ -81,6 +83,7 @@ async function handle(
     {
       store: o.store,
       model: o.model,
+      agent: o.agent,
       log: o.log,
       workerId: o.workerId,
       ...(o.leaseMs ? { leaseMs: o.leaseMs } : {}),

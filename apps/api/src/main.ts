@@ -1,5 +1,6 @@
 import { createCognitoVerifier } from '@chatbot/auth';
 import { ChatStore, TurnQueue, loadResources, logger } from '@chatbot/core';
+// The example agent's sample tickets, offered in the web app. Remove for your own agent.
 import { demoTickets } from '@chatbot/support';
 import { buildServer } from './server.js';
 

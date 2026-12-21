@@ -76,6 +76,7 @@ Run `make help` to list all commands.
 
 - [Architecture](docs/architecture.md)
 - [Evals](docs/evals.md)
+- [Build your own agent](docs/your-own-agent.md)
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)
 

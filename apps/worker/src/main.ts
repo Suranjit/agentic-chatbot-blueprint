@@ -1,5 +1,6 @@
 import { ChatStore, TurnQueue, loadResources, logger } from '@chatbot/core';
-import { supportModelFromEnv } from '@chatbot/support';
+// The example agent. To run your own, pass your AgentProfile and model here instead.
+import { supportAgent, supportModelFromEnv } from '@chatbot/support';
 import { hostname } from 'node:os';
 import { runWorker } from './worker.js';
 
@@ -20,6 +21,7 @@ await runWorker(
     store: new ChatStore(res.tableName),
     queue: new TurnQueue(res.queueUrl),
     model,
+    agent: supportAgent(),
     log,
     workerId: `${hostname()}-${process.pid}`,
     concurrency: Number(process.env.WORKER_CONCURRENCY ?? 4),

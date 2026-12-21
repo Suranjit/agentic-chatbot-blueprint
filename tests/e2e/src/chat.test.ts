@@ -3,7 +3,7 @@
  * and Cognito, scripted model.
  */
 import { logger } from '@chatbot/core';
-import { supportModelFromEnv } from '@chatbot/support';
+import { supportAgent, supportModelFromEnv } from '@chatbot/support';
 import { processTurn } from '@chatbot/worker';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -200,6 +200,7 @@ describe('worker failover', () => {
       {
         store: h.store,
         model: supportModelFromEnv({ MODEL_PROVIDER: 'scripted', SCRIPTED_CHUNK_DELAY_MS: '0' }),
+        agent: supportAgent(),
         log,
         workerId: 'takeover',
       },

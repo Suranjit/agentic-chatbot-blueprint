@@ -38,6 +38,14 @@ describe('runbooks', () => {
     }
   });
 
+  it('maps Kubernetes status reasons to the runbook that covers them', () => {
+    expect(index.search('ImagePullBackOff')[0]?.runbook.alert).toBe('KubeContainerWaiting');
+    expect(index.search('pod CreateContainerConfigError')[0]?.runbook.alert).toBe(
+      'KubeContainerWaiting',
+    );
+    expect(index.search('OOMKilled')[0]?.runbook.alert).toBe('KubePodCrashLooping');
+  });
+
   it('finds runbooks by symptom', () => {
     const ids = index.search('persistent volume almost full', 3).map((h) => h.runbook.alert);
     expect(ids).toContain('KubePersistentVolumeFillingUp');

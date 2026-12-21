@@ -1,6 +1,17 @@
 import type { ChatMessage, ModelProvider, ToolCall } from '@chatbot/providers';
 import type { Source, Tool } from './tools.js';
 
+/**
+ * Everything that makes one agent different from another: its instructions, its tools and how
+ * many model calls a turn may take. The worker runs whichever profile its entry point gives it.
+ */
+export interface AgentProfile {
+  system: string;
+  /** Fresh tools for one turn, so tools can keep per-turn state. */
+  tools: () => Tool[];
+  maxSteps: number;
+}
+
 export interface AgentSink {
   text(delta: string): Promise<void>;
   toolCall(call: ToolCall): Promise<void>;

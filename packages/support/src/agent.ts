@@ -1,4 +1,4 @@
-import type { Tool } from '@chatbot/agent';
+import type { AgentProfile } from '@chatbot/agent';
 import {
   ScriptedModel,
   basicScript,
@@ -17,13 +17,7 @@ export const demoWorld = (): World => mergeWorlds(SCENARIOS.map(worldOf));
 
 export const demoTickets = (): Ticket[] => demoWorld().tickets;
 
-export interface AgentProfile {
-  system: string;
-  /** Fresh tools for one turn (each turn gets its own simulated world). */
-  tools: () => Tool[];
-  maxSteps: number;
-}
-
+/** The support agent. Each turn gets a fresh copy of the simulated back office. */
 export const supportAgent = (world: () => World = demoWorld): AgentProfile => ({
   system: SUPPORT_POLICY,
   tools: () => new SupportEnv(world()).tools,

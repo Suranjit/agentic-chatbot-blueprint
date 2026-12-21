@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - Read-only cluster tools over simulated customer clusters, and an `escalate` action with a written policy.
   - 24 graded incident scenarios; `make eval` (scripted, in CI), `make eval-ollama`, `make eval-bedrock`.
   - τ²-bench telecom runner (`make eval-tau2`), pinned and unchanged.
+  - The agent is a plug-in (`AgentProfile`); only the worker and API entry points choose it. Guide: `docs/your-own-agent.md`.
   - Web app lists the sample tickets; answers render bold and code; sources link to the full runbook.
 - Milestone 1, first working chatbot (on the emulator):
   - Web app (React): sign-in, sessions, streaming answers with tool steps and cited sources; a reload resumes a running answer.

@@ -87,6 +87,24 @@ export function tokenize(s: string): string[] {
   return words.filter((w) => w.length > 1 && !STOP.has(w));
 }
 
+/**
+ * Kubernetes status reasons and events that engineers search for, mapped to the alert whose
+ * runbook covers them. The runbooks are written per alert and rarely name these reasons.
+ */
+export const SYMPTOM_ALERTS: Record<string, string[]> = {
+  crashloopbackoff: ['KubePodCrashLooping'],
+  oomkilled: ['KubePodCrashLooping'],
+  imagepullbackoff: ['KubeContainerWaiting'],
+  errimagepull: ['KubeContainerWaiting'],
+  createcontainerconfigerror: ['KubeContainerWaiting'],
+  containercreating: ['KubeContainerWaiting'],
+  failedscheduling: ['KubeDeploymentReplicasMismatch', 'KubePodNotReady'],
+  evicted: ['NodeFilesystemSpaceFillingUp'],
+  diskpressure: ['NodeFilesystemSpaceFillingUp'],
+  backofflimitexceeded: ['KubeJobFailed'],
+  conntrack: ['NodeHighNumberConntrackEntriesUsed'],
+};
+
 export interface SearchHit {
   runbook: Runbook;
   score: number;
@@ -133,6 +151,10 @@ export class RunbookIndex {
           score += (idf * f * (k1 + 1)) / (f + k1 * (1 - b + (b * len) / this.avgLen));
         }
         if (names.has(rb.alert.toLowerCase())) score += 100;
+        for (const n of names) {
+          const i = SYMPTOM_ALERTS[n]?.indexOf(rb.alert) ?? -1;
+          if (i >= 0) score += 50 - i;
+        }
         return { runbook: rb, score };
       })
       .filter((h) => h.score > 0)

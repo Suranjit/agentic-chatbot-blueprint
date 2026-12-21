@@ -3,7 +3,7 @@ import { buildServer } from '@chatbot/api';
 import { createCognitoVerifier } from '@chatbot/auth';
 import { ChatStore, TurnQueue, loadResources, logger, type Resources } from '@chatbot/core';
 import type { ModelProvider } from '@chatbot/providers';
-import { demoTickets, supportModelFromEnv } from '@chatbot/support';
+import { demoTickets, supportAgent, supportModelFromEnv } from '@chatbot/support';
 import { runWorker } from '@chatbot/worker';
 import type { AddressInfo } from 'node:net';
 import { createUser, idToken, type TestUser } from './users.js';
@@ -70,6 +70,7 @@ export async function startHarness(): Promise<Harness> {
       store,
       queue,
       model,
+      agent: supportAgent(),
       log,
       workerId: 'e2e-worker',
       waitSeconds: 1,

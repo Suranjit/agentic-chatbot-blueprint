@@ -44,6 +44,8 @@ Reports go to `evals/reports/<time>-<provider>/` (`report.md` and `results.json`
 
 The scripted run proves every scenario is solvable with the tools and that the checks accept a correct answer; CI runs it on every push. Real models are scored with the same checks.
 
+Baseline: Ollama `qwen3:30b` passes 11/24 scenarios (135/153 checks). Its usual misses are not calling `escalate` when the policy requires it, citing a runbook without searching for it, and skipping a piece of evidence (events, logs).
+
 ### Add a scenario
 
 Add an entry to `SCENARIOS`: the ticket, the cluster snapshot, what to expect, and a reference solution (tool calls, then the answer). `pnpm --filter @chatbot/support test` checks it.

@@ -27,7 +27,7 @@ browser ──POST turn──▶ api ──transaction──▶ DynamoDB
 | `apps/worker`        | SQS consumer: claims a turn, runs the agent, journals output, commits |
 | `packages/core`      | DynamoDB and SQS access: admission, lease, journal, outbox            |
 | `packages/agent`     | Agent loop and citation checks                                        |
-| `packages/support`   | Example agent: support tools, runbooks, policy, scenarios, graders    |
+| `packages/support`   | Example agent (a plug-in): support tools, runbooks, policy, evals     |
 | `packages/providers` | Model providers: scripted, Ollama, Bedrock                            |
 | `packages/auth`      | Cognito token verification                                            |
 | `infra`              | CDK app                                                               |
