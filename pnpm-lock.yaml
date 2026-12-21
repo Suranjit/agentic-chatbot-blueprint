@@ -41,6 +41,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@chatbot/agent':
+        specifier: workspace:^
+        version: link:../../packages/agent
       '@chatbot/auth':
         specifier: workspace:^
         version: link:../../packages/auth
@@ -50,6 +53,9 @@ importers:
       '@chatbot/support':
         specifier: workspace:^
         version: link:../../packages/support
+      '@chatbot/telecom':
+        specifier: workspace:^
+        version: link:../../packages/telecom
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
@@ -90,6 +96,9 @@ importers:
       '@chatbot/support':
         specifier: workspace:^
         version: link:../../packages/support
+      '@chatbot/telecom':
+        specifier: workspace:^
+        version: link:../../packages/telecom
 
   evals:
     dependencies:
@@ -115,9 +124,15 @@ importers:
 
   packages/agent:
     dependencies:
+      '@chatbot/core':
+        specifier: workspace:^
+        version: link:../core
       '@chatbot/providers':
         specifier: workspace:^
         version: link:../providers
+      fastify:
+        specifier: ^5.12.10
+        version: 5.12.10
 
   packages/auth:
     dependencies:
@@ -157,6 +172,18 @@ importers:
       '@chatbot/providers':
         specifier: workspace:^
         version: link:../providers
+
+  packages/telecom:
+    dependencies:
+      '@chatbot/agent':
+        specifier: workspace:^
+        version: link:../agent
+      '@chatbot/core':
+        specifier: workspace:^
+        version: link:../core
+      fastify:
+        specifier: ^5.12.10
+        version: 5.12.10
 
   tests/contract:
     dependencies:

@@ -11,9 +11,6 @@
 # Model names are LiteLLM names. USER_LLM defaults to AGENT_LLM.
 set -euo pipefail
 
-TAU2_REPO=https://github.com/sierra-research/tau2-bench
-TAU2_SHA=9daa383b5fe51615248e320759c86a9e100ba5fa # pinned: results are comparable across runs
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CACHE="$ROOT/evals/.cache/tau2-bench"
 AGENT_LLM="${AGENT_LLM:-ollama_chat/qwen3:30b}"
@@ -22,21 +19,13 @@ NUM_TASKS="${NUM_TASKS:-5}"
 CONCURRENCY="${CONCURRENCY:-1}"
 OUT="$ROOT/evals/reports/tau2-telecom-$(date -u +%Y%m%dT%H%M%SZ)"
 
-command -v uv >/dev/null || { echo "tau2: needs uv (https://docs.astral.sh/uv/)" >&2; exit 1; }
-
-if [ "$(git -C "$CACHE" rev-parse HEAD 2>/dev/null)" != "$TAU2_SHA" ]; then
-  echo "tau2: fetching tau2-bench at ${TAU2_SHA:0:7}"
-  mkdir -p "$CACHE"
-  git -C "$CACHE" init -q
-  git -C "$CACHE" fetch -q --depth 1 "$TAU2_REPO" "$TAU2_SHA"
-  git -C "$CACHE" -c advice.detachedHead=false checkout -q FETCH_HEAD
-fi
-
+"$ROOT/evals/tau2/setup.sh"
 cd "$CACHE"
-uv sync --locked --quiet
-# macOS: Python 3.12.10+ skips .pth files with the "hidden" flag, which breaks the editable
-# install of tau2 ("No module named 'tau2'"). Clear the flag.
-if [ "$(uname)" = Darwin ]; then chflags nohidden .venv/lib/python*/site-packages/*.pth; fi
+
+# macOS: Python 3.12.10+ skips .pth files with the "hidden" flag, and macOS can set that flag on
+# files in the venv (for example in an iCloud-synced folder), which breaks the editable install
+# ("No module named 'tau2'"). Put tau2's source on the path directly instead.
+export PYTHONPATH="$CACHE/src${PYTHONPATH:+:$PYTHONPATH}"
 
 # Thinking models on Ollama (qwen3, ...) can put a whole reply into reasoning and send an empty
 # message, which tau2 rejects as an infrastructure error. Turn thinking off by default.

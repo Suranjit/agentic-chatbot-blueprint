@@ -8,7 +8,7 @@ export interface WorkerOptions {
   store: ChatStore;
   queue: TurnQueue;
   model: ModelProvider;
-  agent: AgentProfile;
+  agents: Record<string, AgentProfile>;
   log: Logger;
   workerId: string;
   concurrency?: number;
@@ -83,7 +83,7 @@ async function handle(
     {
       store: o.store,
       model: o.model,
-      agent: o.agent,
+      agents: o.agents,
       log: o.log,
       workerId: o.workerId,
       ...(o.leaseMs ? { leaseMs: o.leaseMs } : {}),

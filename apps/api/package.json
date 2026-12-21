@@ -12,9 +12,11 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@chatbot/agent": "workspace:^",
     "@chatbot/auth": "workspace:^",
     "@chatbot/core": "workspace:^",
     "@chatbot/support": "workspace:^",
+    "@chatbot/telecom": "workspace:^",
     "fastify": "^5.12.10"
   }
 }

@@ -15,6 +15,7 @@
     "@chatbot/agent": "workspace:^",
     "@chatbot/core": "workspace:^",
     "@chatbot/providers": "workspace:^",
-    "@chatbot/support": "workspace:^"
+    "@chatbot/support": "workspace:^",
+    "@chatbot/telecom": "workspace:^"
   }
 }

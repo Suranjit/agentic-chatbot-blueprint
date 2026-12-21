@@ -10,12 +10,14 @@ import {
 import {
   client,
   getConfig,
+  type AgentInfo,
   type Api,
   type Citation,
   type PublicConfig,
+  type ScenarioSummary,
   type Session,
-  type TicketSummary,
 } from './api';
+import { PhonePanel } from './PhonePanel';
 import { restore, signIn, signOut, type SignedIn } from './auth';
 import { useChat, type ChatTurn } from './useChat';
 
@@ -60,7 +62,7 @@ function SignIn({ cfg, onSignedIn }: { cfg: PublicConfig; onSignedIn: (u: Signed
   };
   return (
     <form className="signin" onSubmit={submit}>
-      <h1>Support desk assistant</h1>
+      <h1>Agentic chatbot</h1>
       <label>
         Username
         <input name="username" autoComplete="username" required />
@@ -84,6 +86,8 @@ function SignIn({ cfg, onSignedIn }: { cfg: PublicConfig; onSignedIn: (u: Signed
 function Chat({ user, onSignOut }: { user: SignedIn; onSignOut: () => void }) {
   const api = useMemo(() => client(user.idToken, onSignOut), [user.idToken, onSignOut]);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [draftAgent, setDraftAgent] = useState<string>();
   // The open chat lives in the URL, so a reload (or a dropped tab) comes back to it.
   const [sessionId, setSessionId] = useState<string | undefined>(
     () => /^#s=([\w-]+)$/.exec(location.hash)?.[1],
@@ -97,7 +101,14 @@ function Chat({ user, onSignOut }: { user: SignedIn; onSignOut: () => void }) {
   );
   useEffect(() => {
     refresh();
-  }, [refresh]);
+    void api.listAgents().then(
+      (a) => {
+        setAgents(a);
+        setDraftAgent((d) => d ?? a[0]?.id);
+      },
+      () => undefined,
+    );
+  }, [refresh, api]);
   const onCreated = useCallback(
     (id: string) => {
       setSessionId(id);
@@ -105,7 +116,17 @@ function Chat({ user, onSignOut }: { user: SignedIn; onSignOut: () => void }) {
     },
     [refresh],
   );
-  const { turns, send, busy, error } = useChat(api, sessionId, onCreated);
+  const { turns, session, send, start, busy, error } = useChat(
+    api,
+    sessionId,
+    onCreated,
+    draftAgent,
+  );
+  const agentName = (id?: string) => agents.find((a) => a.id === id)?.name;
+  const draft = agents.find((a) => a.id === draftAgent);
+  const telecom = sessionId && session?.agent === 'telecom' ? session : undefined;
+  // A new chat for an agent that needs a scenario can't start from the composer.
+  const needsScenario = !sessionId && draft?.requiresScenario;
 
   return (
     <div className="layout">
@@ -119,7 +140,9 @@ function Chat({ user, onSignOut }: { user: SignedIn; onSignOut: () => void }) {
               <button
                 className={s.sessionId === sessionId ? 'active' : ''}
                 onClick={() => setSessionId(s.sessionId)}
+                title={agentName(s.agent)}
               >
+                <span className={`agent-dot ${s.agent ?? 'support'}`} aria-hidden />
                 {s.title}
               </button>
             </li>
@@ -132,36 +155,64 @@ function Chat({ user, onSignOut }: { user: SignedIn; onSignOut: () => void }) {
           <button onClick={onSignOut}>Sign out</button>
         </footer>
       </aside>
-      <main>
-        <Messages turns={turns} api={api} onPick={send} busy={busy} />
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <Composer disabled={busy} onSend={send} />
+      <main className={telecom ? 'with-phone' : ''}>
+        <section className="chat">
+          {sessionId && session && (
+            <header className="chat-head">
+              <span className={`agent-dot ${session.agent ?? 'support'}`} aria-hidden />
+              {agentName(session.agent) ?? 'Chat'}
+            </header>
+          )}
+          {turns.length === 0 && !sessionId ? (
+            <NewChat
+              api={api}
+              agents={agents}
+              agent={draftAgent}
+              onAgent={setDraftAgent}
+              busy={busy}
+              onPrompt={send}
+              onStart={start}
+            />
+          ) : turns.length === 0 && telecom ? (
+            <div className="empty">
+              <h2>You are the customer</h2>
+              <p>
+                Read your situation on the right, then tell the agent what is wrong, for example
+                “Hi, my mobile data isn’t working.”
+              </p>
+            </div>
+          ) : (
+            <Messages turns={turns} />
+          )}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <Composer
+            disabled={busy || !!needsScenario}
+            onSend={send}
+            placeholder={
+              telecom
+                ? 'Write to the agent as the customer…'
+                : needsScenario
+                  ? 'Pick a scenario above to start'
+                  : 'Ask about a ticket, e.g. Please investigate ticket SUP-1001.'
+            }
+          />
+        </section>
+        {telecom && <PhonePanel api={api} sessionId={telecom.sessionId} busy={busy} />}
       </main>
     </div>
   );
 }
 
-function Messages({
-  turns,
-  api,
-  onPick,
-  busy,
-}: {
-  turns: ChatTurn[];
-  api: Api;
-  onPick: (text: string) => Promise<void>;
-  busy: boolean;
-}) {
+function Messages({ turns }: { turns: ChatTurn[] }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Braces matter: newer browsers return a Promise from scrollIntoView.
     void end.current?.scrollIntoView({ block: 'end' });
   }, [turns]);
-  if (turns.length === 0) return <Tickets api={api} onPick={onPick} busy={busy} />;
   return (
     <div className="messages">
       {turns.map((t, i) => (
@@ -217,35 +268,81 @@ function openSource(id: string) {
   void el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
-/** The sample tickets, offered when a chat is empty. */
-function Tickets({
+/** A new chat: pick an agent, then one of its scenarios (or just type, if it allows). */
+function NewChat({
   api,
-  onPick,
+  agents,
+  agent,
+  onAgent,
   busy,
+  onPrompt,
+  onStart,
 }: {
   api: Api;
-  onPick: (text: string) => Promise<void>;
+  agents: AgentInfo[];
+  agent: string | undefined;
+  onAgent: (id: string) => void;
   busy: boolean;
+  onPrompt: (text: string) => Promise<void>;
+  onStart: (agent: string, scenario: string, title: string) => Promise<void>;
 }) {
-  const [tickets, setTickets] = useState<TicketSummary[]>([]);
+  // Scenarios are kept with the agent they belong to, so a list never shows under another agent.
+  const [loaded, setLoaded] = useState<{ agent: string; list: ScenarioSummary[] }>();
+  const [failed, setFailed] = useState<string>();
+  const current = agents.find((a) => a.id === agent);
+  const scenarios = loaded && loaded.agent === agent ? loaded.list : [];
   useEffect(() => {
-    void api.listTickets().then(setTickets, () => undefined);
-  }, [api]);
+    setFailed(undefined);
+    if (!agent) return;
+    let stale = false;
+    api.listScenarios(agent).then(
+      (list) => !stale && setLoaded({ agent, list }),
+      (e: Error) => !stale && setFailed(e.message),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [api, agent]);
+  const pick = (s: ScenarioSummary) =>
+    s.prompt ? void onPrompt(s.prompt) : void onStart(agent!, s.id, s.title);
   return (
     <div className="empty">
-      <h2>Tier 2/3 support desk</h2>
-      <p>Pick a ticket to investigate, or ask about an alert.</p>
+      <h2>Choose an agent</h2>
+      <div className="agents" role="tablist">
+        {agents.map((a) => (
+          <button
+            key={a.id}
+            role="tab"
+            aria-selected={a.id === agent}
+            className={a.id === agent ? 'agent active' : 'agent'}
+            onClick={() => onAgent(a.id)}
+          >
+            <span className={`agent-dot ${a.id}`} aria-hidden />
+            <strong>{a.name}</strong>
+            <small>{a.description}</small>
+          </button>
+        ))}
+      </div>
+      {current?.unavailable && (
+        <p className="notice" role="status">
+          {current.unavailable}
+        </p>
+      )}
+      {failed && <p className="error">{failed}</p>}
+      <p>
+        {current?.requiresScenario
+          ? 'Pick a scenario to play.'
+          : 'Pick a ticket to investigate, or ask about an alert.'}
+      </p>
       <ul className="tickets" data-testid="tickets">
-        {tickets.map((t) => (
+        {scenarios.map((t) => (
           <li key={t.id}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void onPick(`Please investigate ticket ${t.id}.`)}
-            >
-              <span className={`prio ${t.priority}`}>{t.priority}</span>
-              <strong>{t.id}</strong> {t.subject}
-              <small>{t.customer}</small>
+            <button type="button" disabled={busy} onClick={() => pick(t)}>
+              {t.badge && <span className={`prio ${t.badge}`}>{t.badge}</span>}
+              <span className="ticket-title">
+                <strong>{t.title}</strong>
+                {t.subtitle && <small>{t.subtitle}</small>}
+              </span>
             </button>
           </li>
         ))}
@@ -310,9 +407,11 @@ function Answer({
 function Composer({
   disabled,
   onSend,
+  placeholder,
 }: {
   disabled: boolean;
   onSend: (text: string) => Promise<void>;
+  placeholder: string;
 }) {
   const [text, setText] = useState('');
   const submit = (e: FormEvent) => {
@@ -326,7 +425,7 @@ function Composer({
     <form className="composer" onSubmit={submit}>
       <input
         aria-label="Message"
-        placeholder="Ask about a ticket, e.g. Please investigate ticket SUP-1001."
+        placeholder={placeholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
         maxLength={4000}

@@ -66,7 +66,11 @@ export class ChatStore {
   }
 
   // ── Sessions ────────────────────────────────────────────────────────────────────
-  async createSession(p: Principal, title: string): Promise<Session> {
+  async createSession(
+    p: Principal,
+    title: string,
+    opts: { agent?: string; scenario?: string } = {},
+  ): Promise<Session> {
     const now = new Date().toISOString();
     const s: Session = {
       sessionId: newId(),
@@ -75,6 +79,8 @@ export class ChatStore {
       title: title.slice(0, 120) || 'New chat',
       createdAt: now,
       updatedAt: now,
+      ...(opts.agent ? { agent: opts.agent } : {}),
+      ...(opts.scenario ? { scenario: opts.scenario } : {}),
     };
     await this.ddb.send(
       new PutCommand({
@@ -159,6 +165,7 @@ export class ChatStore {
     sessionId: string,
     idempotencyKey: string,
     text: string,
+    agent?: string,
   ): Promise<AdmitResult> {
     const now = new Date();
     const turn: Turn = {
@@ -168,6 +175,7 @@ export class ChatStore {
       status: 'queued',
       userText: text,
       createdAt: now.toISOString(),
+      ...(agent ? { agent } : {}),
     };
     const requestHash = sha256(text);
     const pk = k.sessionPk(p.tenant, sessionId);
@@ -532,6 +540,8 @@ function toSession(i: Record<string, unknown>): Session {
     updatedAt: String(i.updatedAt),
   };
   if (typeof i.activeTurnId === 'string') s.activeTurnId = i.activeTurnId;
+  if (typeof i.agent === 'string') s.agent = i.agent;
+  if (typeof i.scenario === 'string') s.scenario = i.scenario;
   return s;
 }
 
@@ -544,6 +554,7 @@ function toTurn(i: Record<string, unknown>): Turn {
     userText: String(i.userText),
     createdAt: String(i.createdAt),
   };
+  if (typeof i.agent === 'string') t.agent = i.agent;
   if (typeof i.answerText === 'string') t.answerText = i.answerText;
   if (Array.isArray(i.citations)) t.citations = i.citations as Citation[];
   if (i.error) t.error = i.error as Turn['error'] & object;

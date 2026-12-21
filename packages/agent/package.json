@@ -11,6 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@chatbot/providers": "workspace:^"
+    "@chatbot/core": "workspace:^",
+    "@chatbot/providers": "workspace:^",
+    "fastify": "^5.12.10"
   }
 }

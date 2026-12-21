@@ -5,5 +5,7 @@ export {
   type AgentProfile,
   type AgentResult,
   type AgentSink,
+  type TurnContext,
   type RunAgentOptions,
 } from './run-agent.js';
+export { type AgentEntry, type ScenarioSummary, type SessionLookup } from './entry.js';

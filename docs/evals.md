@@ -62,6 +62,14 @@ AGENT_LLM=ollama_chat/qwen3:30b USER_LLM=ollama_chat/qwen3:30b evals/tau2/run.sh
 scripts/lane.sh aws env AGENT_LLM=bedrock/us.amazon.nova-lite-v1:0 NUM_TASKS=5 evals/tau2/run.sh
 ```
 
+### Play it yourself in the browser
+
+With τ²-bench installed (`make tau2-setup`), `make up` also offers the **Telecom customer support (τ²-bench)** agent. You play the customer, the chatbot's own agent loop and model play the support agent, and **Finish and score** grades the chat with τ²-bench's environment evaluator. A small local service, [`packages/telecom/bridge/tau2_bridge.py`](../packages/telecom/bridge/tau2_bridge.py), runs one τ²-bench telecom environment per chat. It scores only `ENV_ASSERTION`; the two tasks that also check `ACTION` say so.
+
+The scripted model can't play this agent; use `MODEL_PROVIDER=ollama` (or Bedrock on AWS).
+
+### Benchmark runs
+
 Models are [LiteLLM](https://docs.litellm.ai/docs/providers) names. The report goes to `evals/reports/tau2-telecom-<time>/report.md`. A run makes many model calls (often 20 to 60 turns a task), so start with a few tasks.
 
 For Ollama models the script turns thinking off (`{"think": false}`): thinking models can otherwise send empty replies, which τ²-bench counts as infrastructure errors (reported separately, not as failures). Override with `AGENT_LLM_ARGS` / `USER_LLM_ARGS`.

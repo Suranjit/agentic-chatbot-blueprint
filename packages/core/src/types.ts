@@ -14,6 +14,10 @@ export interface Session {
   createdAt: string;
   updatedAt: string;
   activeTurnId?: string;
+  /** Which agent answers in this session (an id the worker knows). */
+  agent?: string;
+  /** The agent's scenario for this session, e.g. a test case to play through. */
+  scenario?: string;
 }
 
 export interface Citation {
@@ -32,6 +36,8 @@ export interface Turn {
   tenant: string;
   status: TurnStatus;
   userText: string;
+  /** Copied from the session at admission, so the worker needs no extra read. */
+  agent?: string;
   answerText?: string;
   citations?: Citation[];
   error?: { code: string; message: string };

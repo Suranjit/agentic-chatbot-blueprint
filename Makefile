@@ -8,7 +8,7 @@ CDK := pnpm --filter @chatbot/infra exec cdk
         emulator-build emulator-up emulator-down \
         deploy-emulator test-emulator test-e2e test-browser up spike-emulator \
         deploy-aws test-aws destroy-aws test-ollama \
-        eval eval-ollama eval-bedrock eval-tau2
+        eval eval-ollama eval-bedrock eval-tau2 tau2-setup
 
 help: ## Show targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-18s\033[0m %s\n",$$1,$$2}'
@@ -93,6 +93,9 @@ eval-ollama: ## Support scenarios with a local model (OLLAMA_MODEL=qwen3:30b)
 eval-bedrock: ## Support scenarios with Bedrock in your AWS account (BEDROCK_MODEL_ID=...)
 	scripts/lane.sh aws env MODEL_PROVIDER=bedrock BEDROCK_MODEL_ID=$(BEDROCK_MODEL_ID) \
 	  pnpm --filter @chatbot/evals eval
+
+tau2-setup: ## Install tau2-bench (needs uv), for eval-tau2 and the telecom agent in make up
+	evals/tau2/setup.sh
 
 eval-tau2: ## tau2-bench telecom tasks (AGENT_LLM=ollama_chat/qwen3:30b NUM_TASKS=5)
 	NUM_TASKS=$(NUM_TASKS) evals/tau2/run.sh

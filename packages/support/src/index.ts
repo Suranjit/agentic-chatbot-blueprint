@@ -7,3 +7,4 @@ export { SCENARIOS } from './scenarios.js';
 export { ReferenceModel, type ReferenceModelOptions } from './reference-model.js';
 export * from './evaluate.js';
 export * from './agent.js';
+export { supportEntry } from './entry.js';

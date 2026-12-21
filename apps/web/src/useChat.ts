@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, type Api, type Citation, type Turn } from './api';
+import { ApiError, type Api, type Citation, type Session, type Turn } from './api';
 import { followTurn, type StreamEvent } from './sse';
 
 export interface ToolStep {
@@ -33,8 +33,11 @@ export function useChat(
   api: Api,
   sessionId: string | undefined,
   onSessionCreated: (id: string) => void,
+  /** The agent a new chat is created for. */
+  draftAgent: string | undefined,
 ) {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [session, setSession] = useState<Session>();
   const [error, setError] = useState<string>();
   const abort = useRef<AbortController | undefined>(undefined);
   const current = useRef<string | undefined>(sessionId);
@@ -75,12 +78,16 @@ export function useChat(
     current.current = sessionId;
     abort.current?.abort();
     setError(undefined);
-    if (!sessionId) return setTurns([]);
+    if (!sessionId) {
+      setSession(undefined);
+      return setTurns([]);
+    }
     let stale = false;
     api
       .getSession(sessionId)
-      .then(({ turns: ts }) => {
+      .then(({ session: s, turns: ts }) => {
         if (stale) return;
+        setSession(s);
         const mapped = ts.map(fromTurn);
         // A running turn replays its journal from the start to rebuild partial text.
         const live = mapped.find((t) => t.status === 'queued' || t.status === 'running');
@@ -110,10 +117,11 @@ export function useChat(
       setTurns((ts) => [...ts, draft]);
       try {
         if (!sid) {
-          const s = await api.createSession(text.slice(0, 60));
+          const s = await api.createSession(text.slice(0, 60), draftAgent);
           sid = s.sessionId;
           current.current = sid;
           created.current = sid;
+          setSession(s);
           onSessionCreated(sid);
         }
         // One key per message: a retry after a network error can never create a second turn.
@@ -136,13 +144,31 @@ export function useChat(
         setError((e as Error).message);
       }
     },
-    [api, follow, onSessionCreated],
+    [api, follow, onSessionCreated, draftAgent],
+  );
+
+  /** Start a session for a scenario without sending a message (the user writes first). */
+  const start = useCallback(
+    async (agent: string, scenario: string, title: string) => {
+      setError(undefined);
+      try {
+        const s = await api.createSession(title, agent, scenario);
+        current.current = s.sessionId;
+        created.current = s.sessionId;
+        setSession(s);
+        setTurns([]);
+        onSessionCreated(s.sessionId);
+      } catch (e) {
+        setError((e as Error).message);
+      }
+    },
+    [api, onSessionCreated],
   );
 
   useEffect(() => () => abort.current?.abort(), []);
 
   const busy = turns.some((t) => ['sending', 'queued', 'running'].includes(t.status));
-  return { turns, send, busy, error };
+  return { turns, session, send, start, busy, error };
 }
 
 function apply(t: ChatTurn, e: StreamEvent): ChatTurn {

@@ -12,6 +12,11 @@ async function signIn(page: Page, name: 'alice' | 'bob') {
 
 test('investigates a sample ticket with tool steps and a cited runbook', async ({ page }) => {
   await signIn(page, 'alice');
+  // A new chat offers the agents; the support desk is the default.
+  await expect(page.getByRole('tab', { name: /Kubernetes support desk/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await page
     .getByTestId('tickets')
     .getByRole('button', { name: /SUP-1001/ })

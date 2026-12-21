@@ -6,7 +6,8 @@ import {
   type Principal,
   type TurnQueue,
 } from '@chatbot/core';
-import Fastify, { type FastifyRequest } from 'fastify';
+import type { AgentEntry } from '@chatbot/agent';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 
 export interface ApiDeps {
   store: ChatStore;
@@ -16,8 +17,8 @@ export interface ApiDeps {
   log: Logger;
   /** Served to the web app: where and how to sign in. */
   publicConfig: { region: string; userPoolClientId: string; cognitoUrl: string };
-  /** Sample tickets the web app offers to investigate (signed-in users only). */
-  tickets?: TicketSummary[];
+  /** The agents users can chat with. The first is the default. */
+  agents: AgentEntry[];
   /** SSE: how often to poll the journal, and the keep-alive interval. */
   pollMs?: number;
   keepAliveMs?: number;
@@ -28,13 +29,6 @@ declare module 'fastify' {
   interface FastifyRequest {
     principal: Principal;
   }
-}
-
-export interface TicketSummary {
-  id: string;
-  customer: string;
-  priority: string;
-  subject: string;
 }
 
 const MAX_TEXT = 4000;
@@ -68,24 +62,77 @@ export function buildServer(deps: ApiDeps) {
     return deps.store.getSession(req.principal, sessionId);
   };
 
-  app.post<{ Body: { title?: string } }>(
+  const agentById = (id: string | undefined) =>
+    deps.agents.find((a) => a.id === (id ?? deps.agents[0]?.id));
+
+  app.get('/v1/agents', async () => ({
+    agents: await Promise.all(
+      deps.agents.map(async (a) => {
+        const unavailable = await a.unavailable?.().catch((e: Error) => e.message);
+        return {
+          id: a.id,
+          name: a.name,
+          description: a.description,
+          requiresScenario: a.requiresScenario ?? false,
+          ...(unavailable ? { unavailable } : {}),
+        };
+      }),
+    ),
+  }));
+
+  app.get<{ Params: { agentId: string } }>('/v1/agents/:agentId/scenarios', async (req, reply) => {
+    const a = agentById(req.params.agentId);
+    if (!a || a.id !== req.params.agentId) return reply.code(404).send({ error: 'unknown agent' });
+    try {
+      return { scenarios: (await a.scenarios?.()) ?? [] };
+    } catch (err) {
+      req.log.warn({ err, agent: a.id }, 'scenarios unavailable');
+      return reply.code(503).send({ error: `${a.name} is not available` });
+    }
+  });
+
+  app.post<{ Body: { title?: string; agent?: string; scenario?: string } }>(
     '/v1/sessions',
     {
       schema: {
         body: {
           type: 'object',
-          properties: { title: { type: 'string', maxLength: 200 } },
+          properties: {
+            title: { type: 'string', maxLength: 200 },
+            agent: { type: 'string', pattern: '^[a-z0-9-]{1,32}$' },
+            scenario: { type: 'string', minLength: 1, maxLength: 200 },
+          },
           additionalProperties: false,
         },
       },
     },
     async (req, reply) => {
-      const s = await deps.store.createSession(req.principal, req.body?.title?.trim() ?? '');
+      const a = agentById(req.body?.agent);
+      if (!a) return reply.code(400).send({ error: 'unknown agent' });
+      const scenario = req.body?.scenario;
+      if (a.requiresScenario && !scenario) {
+        return reply.code(400).send({ error: `${a.name} needs a scenario` });
+      }
+      if (scenario && a.scenarios) {
+        const known = await a.scenarios().catch(() => undefined);
+        if (!known) return reply.code(503).send({ error: `${a.name} is not available` });
+        if (!known.some((x) => x.id === scenario)) {
+          return reply.code(400).send({ error: 'unknown scenario' });
+        }
+      }
+      const s = await deps.store.createSession(req.principal, req.body?.title?.trim() ?? '', {
+        agent: a.id,
+        ...(scenario ? { scenario } : {}),
+      });
+      try {
+        await a.startSession?.(s);
+      } catch (err) {
+        req.log.error({ err, agent: a.id }, 'could not start the agent session');
+        return reply.code(503).send({ error: `${a.name} is not available` });
+      }
       return reply.code(201).send(s);
     },
   );
-
-  app.get('/v1/tickets', async () => ({ tickets: deps.tickets ?? [] }));
 
   app.get('/v1/sessions', async (req) => ({
     sessions: await deps.store.listSessions(req.principal),
@@ -128,6 +175,7 @@ export function buildServer(deps: ApiDeps) {
         session.sessionId,
         key,
         req.body.text.trim(),
+        session.agent,
       );
       switch (r.kind) {
         case 'accepted':
@@ -212,6 +260,10 @@ export function buildServer(deps: ApiDeps) {
       }
     },
   );
+
+  // Plug-in routes see a plain FastifyInstance (this one is typed with our pino logger).
+  const plain = app as unknown as FastifyInstance;
+  for (const a of deps.agents) a.routes?.(plain, { session: sessionOr404 });
 
   return app;
 }

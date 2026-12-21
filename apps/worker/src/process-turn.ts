@@ -7,8 +7,8 @@ export interface ProcessDeps {
   model: ModelProvider;
   log: Logger;
   workerId: string;
-  /** The agent to run: its prompt, tools and step limit. */
-  agent: AgentProfile;
+  /** The agents this worker can run, by id. A turn names its agent; the first is the default. */
+  agents: Record<string, AgentProfile>;
   leaseMs?: number;
   /** How often text deltas are flushed to the journal. */
   flushMs?: number;
@@ -24,6 +24,12 @@ export type ProcessOutcome =
   | 'retry';
 
 class LeaseLost extends Error {}
+
+class AgentUnavailable extends Error {
+  constructor(readonly agentId: string) {
+    super(`this worker does not run the "${agentId}" agent`);
+  }
+}
 
 /**
  * Run one turn: claim it, stream the agent's output to the journal, then commit the result.
@@ -96,11 +102,16 @@ export async function processTurn(
       .slice(-10)
       .map((t) => ({ user: t.userText, assistant: t.answerText! }));
 
+    const agentId = turn.agent ?? Object.keys(deps.agents)[0]!;
+    const agent = deps.agents[agentId];
+    if (!agent) throw new AgentUnavailable(agentId);
+    const ctx = { tenant: m.tenant, sessionId: m.sessionId, turnId: m.turnId };
+    const extra = await agent.context?.(ctx);
     const result = await runAgent({
       model: deps.model,
-      system: deps.agent.system,
-      tools: deps.agent.tools(),
-      maxSteps: deps.agent.maxSteps,
+      system: extra ? `${agent.system}\n\n${extra}` : agent.system,
+      tools: agent.tools(ctx),
+      maxSteps: agent.maxSteps,
       history,
       userText: turn.userText,
       signal: abort.signal,
@@ -133,15 +144,22 @@ export async function processTurn(
       log.warn({ turnId: m.turnId, fence }, 'stopped: another worker owns the turn');
       return 'ack';
     }
-    if (err instanceof ProviderError || opts.finalAttempt) {
+    if (err instanceof ProviderError || err instanceof AgentUnavailable || opts.finalAttempt) {
       await flush().catch(() => undefined);
-      const code = err instanceof ProviderError ? err.code : 'INTERNAL';
+      const code =
+        err instanceof ProviderError
+          ? err.code
+          : err instanceof AgentUnavailable
+            ? 'AGENT_UNAVAILABLE'
+            : 'INTERNAL';
       const message =
         err instanceof ProviderError
           ? err.code === 'MODEL_UNAVAILABLE'
             ? 'The model is unavailable. Please try again.'
             : 'The answer was interrupted. Please try again.'
-          : 'Something went wrong.';
+          : err instanceof AgentUnavailable
+            ? 'This agent is not running. Start it and try again.'
+            : 'Something went wrong.';
       const ok = await store.finalizeTurn(m, fence, seq + 1, {
         status: 'failed',
         code,

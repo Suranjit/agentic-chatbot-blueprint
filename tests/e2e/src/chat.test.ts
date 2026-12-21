@@ -142,12 +142,28 @@ describe('chat end to end', () => {
   });
 });
 
-describe('tickets', () => {
-  it('lists the sample tickets to signed-in users only', async () => {
-    const r = await alice('GET', '/v1/tickets');
+describe('agents', () => {
+  it('lists the agents and their scenarios to signed-in users only', async () => {
+    const agents = await alice('GET', '/v1/agents');
+    expect(agents.body.agents.map((a: { id: string }) => a.id)).toEqual(['support']);
+    const r = await alice('GET', '/v1/agents/support/scenarios');
     expect(r.status).toBe(200);
-    expect(r.body.tickets[0]).toMatchObject({ id: 'SUP-1001', priority: 'P2' });
-    expect((await api(h.base, '')('GET', '/v1/tickets')).status).toBe(401);
+    expect(r.body.scenarios[0]).toMatchObject({
+      id: 'SUP-1001',
+      badge: 'P2',
+      prompt: 'Please investigate ticket SUP-1001.',
+    });
+    expect((await alice('GET', '/v1/agents/nope/scenarios')).status).toBe(404);
+    expect((await api(h.base, '')('GET', '/v1/agents')).status).toBe(401);
+  });
+
+  it('records the agent on the session and rejects unknown agents and scenarios', async () => {
+    const r = await alice('POST', '/v1/sessions', { title: 't', agent: 'support' });
+    expect(r.status).toBe(201);
+    expect(r.body.agent).toBe('support');
+    expect((await alice('POST', '/v1/sessions', { agent: 'nope' })).status).toBe(400);
+    const bad = await alice('POST', '/v1/sessions', { agent: 'support', scenario: 'SUP-9999' });
+    expect(bad.status).toBe(400);
   });
 });
 
@@ -200,7 +216,7 @@ describe('worker failover', () => {
       {
         store: h.store,
         model: supportModelFromEnv({ MODEL_PROVIDER: 'scripted', SCRIPTED_CHUNK_DELAY_MS: '0' }),
-        agent: supportAgent(),
+        agents: { support: supportAgent() },
         log,
         workerId: 'takeover',
       },

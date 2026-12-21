@@ -5,11 +5,51 @@ export interface Citation {
   url?: string;
 }
 
-export interface TicketSummary {
+export interface AgentInfo {
   id: string;
-  customer: string;
-  priority: string;
-  subject: string;
+  name: string;
+  description: string;
+  requiresScenario: boolean;
+  unavailable?: string;
+}
+
+export interface ScenarioSummary {
+  id: string;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  prompt?: string;
+}
+
+export interface ToolSchema {
+  name: string;
+  description: string;
+  parameters: {
+    properties?: Record<string, { type?: string; description?: string; enum?: string[] }>;
+    required?: string[];
+  };
+}
+
+export interface Phone {
+  scenario: {
+    id: string;
+    title: string;
+    persona: string | null;
+    reasonForCall: string;
+    knownInfo: string | null;
+    unknownInfo: string | null;
+    instructions: string | null;
+  };
+  userTools: ToolSchema[];
+  status: string;
+}
+
+export interface Score {
+  reward: number;
+  basis: string[];
+  checks: { check: string; met: boolean }[];
+  expectedActions: { requestor: string; name: string; arguments: Record<string, unknown> }[];
+  note: string;
 }
 
 export interface Session {
@@ -17,6 +57,8 @@ export interface Session {
   title: string;
   updatedAt: string;
   activeTurnId?: string;
+  agent?: string;
+  scenario?: string;
 }
 
 export interface Turn {
@@ -74,9 +116,25 @@ export function client(token: string, onUnauthorized: () => void) {
     token,
     listSessions: () =>
       call<{ sessions: Session[] }>('GET', '/v1/sessions').then((d) => d.sessions),
-    listTickets: () =>
-      call<{ tickets: TicketSummary[] }>('GET', '/v1/tickets').then((d) => d.tickets),
-    createSession: (title: string) => call<Session>('POST', '/v1/sessions', { title }),
+    listAgents: () => call<{ agents: AgentInfo[] }>('GET', '/v1/agents').then((d) => d.agents),
+    listScenarios: (agent: string) =>
+      call<{ scenarios: ScenarioSummary[] }>('GET', `/v1/agents/${agent}/scenarios`).then(
+        (d) => d.scenarios,
+      ),
+    createSession: (title: string, agent?: string, scenario?: string) =>
+      call<Session>('POST', '/v1/sessions', {
+        title,
+        ...(agent ? { agent } : {}),
+        ...(scenario ? { scenario } : {}),
+      }),
+    phone: (sessionId: string) => call<Phone>('GET', `/v1/sessions/${sessionId}/telecom/phone`),
+    phoneAction: (sessionId: string, name: string, args: Record<string, unknown>) =>
+      call<{ content: string; isError: boolean; status: string }>(
+        'POST',
+        `/v1/sessions/${sessionId}/telecom/actions`,
+        { name, arguments: args },
+      ),
+    score: (sessionId: string) => call<Score>('POST', `/v1/sessions/${sessionId}/telecom/score`),
     getSession: (id: string) =>
       call<{ session: Session; turns: Turn[] }>('GET', `/v1/sessions/${id}`),
     submitTurn: (sessionId: string, text: string, idempotencyKey: string) =>

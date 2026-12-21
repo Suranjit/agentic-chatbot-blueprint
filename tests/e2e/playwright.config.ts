@@ -24,6 +24,7 @@ export default defineConfig({
     env: {
       WEB_PORT: String(WEB_PORT),
       API_PORT: String(Number(process.env.API_PORT ?? 8081)),
+      TAU2_BRIDGE_PORT: String(Number(process.env.TAU2_BRIDGE_PORT ?? 8092)),
       // Slow the scripted model down so the test can reload in the middle of an answer.
       SCRIPTED_CHUNK_DELAY_MS: '120',
       LOG_LEVEL: 'warn',

@@ -33,6 +33,17 @@ Open http://127.0.0.1:5173 and sign in with a demo user. `make up` prints the us
 
 The default model is scripted: it replays a correct investigation for each of the 24 sample tickets, so you need no model to try it.
 
+### Play the customer with the τ²-bench telecom agent
+
+```bash
+make tau2-setup                                          # once: installs τ²-bench (needs uv)
+MODEL_PROVIDER=ollama OLLAMA_MODEL=qwen3:30b make up
+```
+
+Start a new chat, choose **Telecom customer support (τ²-bench)** and pick a scenario. You play the customer: read your situation, chat with the agent, and use the **Your phone** panel to do what it asks (toggle roaming, run a speed test, ...). Then **Finish and score**: τ²-bench checks the final phone and account state.
+
+### Use a real local model
+
 Use a real local model instead of the scripted one:
 
 ```bash

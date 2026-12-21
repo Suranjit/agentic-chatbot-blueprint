@@ -28,6 +28,7 @@ browser ──POST turn──▶ api ──transaction──▶ DynamoDB
 | `packages/core`      | DynamoDB and SQS access: admission, lease, journal, outbox            |
 | `packages/agent`     | Agent loop and citation checks                                        |
 | `packages/support`   | Example agent (a plug-in): support tools, runbooks, policy, evals     |
+| `packages/telecom`   | Example agent: τ²-bench telecom support, via a local Python bridge    |
 | `packages/providers` | Model providers: scripted, Ollama, Bedrock                            |
 | `packages/auth`      | Cognito token verification                                            |
 | `infra`              | CDK app                                                               |

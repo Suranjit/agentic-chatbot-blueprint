@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Agent picker: a new chat chooses an agent and a scenario. Sessions record their agent; the worker runs the turn's agent.
+- Telecom customer support agent (`packages/telecom`): play the customer in a τ²-bench telecom task in the browser, with a phone panel for your device actions and **Finish and score** using τ²-bench's evaluator. `make tau2-setup`, then `make up`.
 - Example agent: a Tier 2/3 Kubernetes support assistant (`packages/support`), replacing the handbook demo.
   - Knowledge base: 108 Prometheus Operator runbooks (Apache-2.0), vendored unmodified; BM25 search.
   - Read-only cluster tools over simulated customer clusters, and an `escalate` action with a written policy.

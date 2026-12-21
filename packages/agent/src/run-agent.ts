@@ -7,9 +7,20 @@ import type { Source, Tool } from './tools.js';
  */
 export interface AgentProfile {
   system: string;
-  /** Fresh tools for one turn, so tools can keep per-turn state. */
-  tools: () => Tool[];
+  /** Tools for one turn. The context says which session the turn belongs to. */
+  tools: (ctx: TurnContext) => Tool[];
   maxSteps: number;
+  /**
+   * Extra context for the system prompt, fetched at the start of each turn: for example what
+   * the agent's tools did in earlier turns (history keeps only the text of past turns).
+   */
+  context?: (ctx: TurnContext) => Promise<string | undefined>;
+}
+
+export interface TurnContext {
+  tenant: string;
+  sessionId: string;
+  turnId: string;
 }
 
 export interface AgentSink {
