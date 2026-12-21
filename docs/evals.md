@@ -64,4 +64,8 @@ scripts/lane.sh aws env AGENT_LLM=bedrock/us.amazon.nova-lite-v1:0 NUM_TASKS=5 e
 
 Models are [LiteLLM](https://docs.litellm.ai/docs/providers) names. The report goes to `evals/reports/tau2-telecom-<time>/report.md`. A run makes many model calls (often 20 to 60 turns a task), so start with a few tasks.
 
+For Ollama models the script turns thinking off (`{"think": false}`): thinking models can otherwise send empty replies, which τ²-bench counts as infrastructure errors (reported separately, not as failures). Override with `AGENT_LLM_ARGS` / `USER_LLM_ARGS`.
+
+Smoke test: Ollama `qwen3:30b` as agent and customer passed 1/1 task (`[mobile_data_issue]airplane_mode_on|user_abroad_roaming_enabled_off`).
+
 The simulated customer is itself a model: a weak one makes tasks fail that a good agent would solve. Use the strongest model you have for `USER_LLM`.

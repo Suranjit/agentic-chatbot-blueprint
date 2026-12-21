@@ -23,13 +23,17 @@ def main(out_dir: str, agent: str, user: str) -> None:
     sims = [s for f in files for s in simulations(json.loads(f.read_text()))]
     if not sims:
         sys.exit(f"tau2: no simulations found under {out}")
+    infra = [s for s in sims if s.get("termination_reason") == "infrastructure_error"]
+    sims = [s for s in sims if s not in infra]
     rows, passed = [], 0
+    for s in infra:
+        rows.append(f"| ⚠️ | {s['task_id']} | – | infrastructure error (not scored) |")
     for s in sims:
         reward = float((s.get("reward_info") or {}).get("reward") or 0)
         ok = reward >= 1.0
         passed += ok
         rows.append(f"| {'✅' if ok else '❌'} | {s['task_id']} | {reward:g} | {s.get('termination_reason', '')} |")
-    score = round(100 * passed / len(sims), 1)
+    score = round(100 * passed / len(sims), 1) if sims else 0.0
     report = "\n".join(
         [
             "# τ²-bench telecom report",
@@ -37,6 +41,7 @@ def main(out_dir: str, agent: str, user: str) -> None:
             f"- Agent model: {agent}",
             f"- User simulator: {user}",
             f"- Tasks passed: **{passed}/{len(sims)} ({score}%)**",
+            f"- Not scored (infrastructure errors): {len(infra)}",
             "- Source: [sierra-research/tau2-bench](https://github.com/sierra-research/tau2-bench) (MIT)",
             "",
             "| | Task | Reward | Ended by |",
@@ -46,7 +51,8 @@ def main(out_dir: str, agent: str, user: str) -> None:
         ]
     )
     (out / "report.md").write_text(report)
-    print(f"\n{passed}/{len(sims)} tasks passed ({score}%)\nReport: {out / 'report.md'}")
+    note = f", {len(infra)} not scored (infrastructure errors)" if infra else ""
+    print(f"\n{passed}/{len(sims)} tasks passed ({score}%){note}\nReport: {out / 'report.md'}")
 
 
 if __name__ == "__main__":

@@ -34,6 +34,15 @@ fi
 
 cd "$CACHE"
 uv sync --locked --quiet
+# macOS: Python 3.12.10+ skips .pth files with the "hidden" flag, which breaks the editable
+# install of tau2 ("No module named 'tau2'"). Clear the flag.
+if [ "$(uname)" = Darwin ]; then chflags nohidden .venv/lib/python*/site-packages/*.pth; fi
+
+# Thinking models on Ollama (qwen3, ...) can put a whole reply into reasoning and send an empty
+# message, which tau2 rejects as an infrastructure error. Turn thinking off by default.
+OLLAMA_ARGS='{"temperature":0,"think":false}'
+case "$AGENT_LLM" in ollama*/*) AGENT_LLM_ARGS="${AGENT_LLM_ARGS:-$OLLAMA_ARGS}" ;; esac
+case "$USER_LLM" in ollama*/*) USER_LLM_ARGS="${USER_LLM_ARGS:-$OLLAMA_ARGS}" ;; esac
 
 args=(--domain telecom --agent-llm "$AGENT_LLM" --user-llm "$USER_LLM"
   --num-tasks "$NUM_TASKS" --num-trials 1 --max-concurrency "$CONCURRENCY" --save-to "$OUT")
@@ -45,5 +54,5 @@ with=()
 case "$AGENT_LLM $USER_LLM" in *bedrock/*) with=(--with boto3) ;; esac
 
 echo "tau2: telecom, $NUM_TASKS tasks, agent $AGENT_LLM, user $USER_LLM"
-uv run --locked ${with[@]+"${with[@]}"} tau2 run "${args[@]}"
+uv run --locked --no-sync ${with[@]+"${with[@]}"} tau2 run "${args[@]}"
 python3 -I "$ROOT/evals/tau2/summarize.py" "$OUT" "$AGENT_LLM" "$USER_LLM"
