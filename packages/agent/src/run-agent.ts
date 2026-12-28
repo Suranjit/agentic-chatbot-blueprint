@@ -1,4 +1,9 @@
-import type { ChatMessage, ModelProvider, ToolCall } from '@chatbot/providers';
+import {
+  ProviderError,
+  type ChatMessage,
+  type ModelProvider,
+  type ToolCall,
+} from '@chatbot/providers';
 import type { Source, Tool } from './tools.js';
 
 /**
@@ -42,6 +47,12 @@ export interface RunAgentOptions {
   maxSteps?: number;
 }
 
+/**
+ * How many times one step is asked again when the model returns nothing: no text and no tool
+ * call. Thinking models (qwen3 on Ollama) sometimes spend a whole reply on hidden reasoning.
+ */
+const EMPTY_RETRIES = 2;
+
 export interface AgentResult {
   text: string;
   citations: Source[];
@@ -68,18 +79,20 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
     const lastStep = step === maxSteps - 1;
     let text = '';
     const calls: ToolCall[] = [];
-    for await (const e of opts.model.generate({
-      system: opts.system,
-      messages,
-      // On the last step the model must answer with what it has.
-      ...(lastStep ? {} : { tools: opts.tools.map((t) => t.spec) }),
-      ...(opts.signal ? { signal: opts.signal } : {}),
-    })) {
-      if (e.type === 'text-delta') {
-        text += e.text;
-        await opts.sink.text(e.text);
-      } else if (e.type === 'tool-call') {
-        calls.push(e.call);
+    for (let attempt = 0; attempt <= EMPTY_RETRIES && !text && !calls.length; attempt++) {
+      for await (const e of opts.model.generate({
+        system: opts.system,
+        messages,
+        // On the last step the model must answer with what it has.
+        ...(lastStep ? {} : { tools: opts.tools.map((t) => t.spec) }),
+        ...(opts.signal ? { signal: opts.signal } : {}),
+      })) {
+        if (e.type === 'text-delta') {
+          text += e.text;
+          await opts.sink.text(e.text);
+        } else if (e.type === 'tool-call') {
+          calls.push(e.call);
+        }
       }
     }
     answer += text;
@@ -113,6 +126,10 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
     }
   }
 
+  if (!answer.trim()) {
+    // A turn that "completes" with no answer looks stuck to the user: fail it visibly instead.
+    throw new ProviderError('the model returned no answer', 'BAD_RESPONSE', false);
+  }
   return { text: answer, citations: citationsIn(answer, retrieved) };
 }
 

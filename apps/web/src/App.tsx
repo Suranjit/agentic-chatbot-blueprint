@@ -228,7 +228,15 @@ function Messages({ turns }: { turns: ChatTurn[] }) {
             {t.text ? (
               <Answer text={t.text} citations={t.citations} turnKey={t.turnId ?? `draft-${i}`} />
             ) : (
-              t.status !== 'failed' && <span className="typing">Thinking…</span>
+              <>
+                {t.status === 'completed' && (
+                  // Older turns can have finished with no answer (the worker now fails these).
+                  <p className="error">No answer. Please try again.</p>
+                )}
+                {t.status !== 'failed' && t.status !== 'completed' && (
+                  <span className="typing">Thinking…</span>
+                )}
+              </>
             )}
             {t.status === 'failed' && <p className="error">{t.error}</p>}
             {t.citations.length > 0 && (

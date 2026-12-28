@@ -1,4 +1,10 @@
-import { ScriptedModel, ProviderError, type ToolCall } from '@chatbot/providers';
+import {
+  ScriptedModel,
+  ProviderError,
+  type ModelEvent,
+  type ModelProvider,
+  type ToolCall,
+} from '@chatbot/providers';
 import { describe, expect, it } from 'vitest';
 import { citationsIn, runAgent, type AgentSink, type Tool } from '../src/index.js';
 
@@ -130,5 +136,45 @@ describe('citationsIn', () => {
     expect(citationsIn('A [doc:docs#leave-1] B [doc:made-up#1]', retrieved)).toEqual([
       { id: 'docs#leave-1', title: 'Leave' },
     ]);
+  });
+});
+
+/** A model that answers with nothing for its first `empties` calls, then says "Hi!". */
+function flaky(empties: number) {
+  let calls = 0;
+  const m: ModelProvider = {
+    id: 'flaky',
+    capabilities: { streaming: true, tools: true, contextWindow: 8192 },
+    async *generate(): AsyncIterable<ModelEvent> {
+      if (calls++ >= empties) yield { type: 'text-delta', text: 'Hi!' };
+      yield { type: 'stop', reason: 'end_turn' };
+    },
+  };
+  return { m, calls: () => calls };
+}
+
+describe('empty model replies', () => {
+  it('asks the model again when a step returns nothing', async () => {
+    const { m, calls } = flaky(2);
+    const r = recorder();
+    const out = await runAgent({
+      model: m,
+      system,
+      tools,
+      history: [],
+      userText: 'hello',
+      sink: r.sink,
+    });
+    expect(out.text).toBe('Hi!');
+    expect(calls()).toBe(3);
+  });
+
+  it('fails the turn when the model never answers', async () => {
+    const { m, calls } = flaky(99);
+    const r = recorder();
+    await expect(
+      runAgent({ model: m, system, tools, history: [], userText: 'hello', sink: r.sink }),
+    ).rejects.toMatchObject({ code: 'BAD_RESPONSE' });
+    expect(calls()).toBe(3);
   });
 });

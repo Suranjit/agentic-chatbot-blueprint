@@ -156,7 +156,9 @@ export async function processTurn(
         err instanceof ProviderError
           ? err.code === 'MODEL_UNAVAILABLE'
             ? 'The model is unavailable. Please try again.'
-            : 'The answer was interrupted. Please try again.'
+            : err.code === 'BAD_RESPONSE' && !partial
+              ? 'The model returned no answer. Please try again.'
+              : 'The answer was interrupted. Please try again.'
           : err instanceof AgentUnavailable
             ? 'This agent is not running. Start it and try again.'
             : 'Something went wrong.';
