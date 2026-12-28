@@ -6,7 +6,7 @@ import { loadResources } from '@chatbot/core';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createUser, type TestUser } from './users.js';
+import { createUser, resetPassword, type TestUser } from './users.js';
 
 /** Demo credentials live in the git-ignored .aws-emulator/ directory, never in the repo. */
 export const DEMO_USERS_FILE = resolve(
@@ -20,8 +20,8 @@ const DEMO = [
 ];
 
 /**
- * Create the demo users if the user pool doesn't have them. The emulator keeps state in memory,
- * so after a restart this recreates them with fresh passwords.
+ * Make sure the demo users exist and their passwords are in DEMO_USERS_FILE. The emulator keeps
+ * state in memory, so after a restart this recreates them with fresh passwords.
  */
 export async function seedDemoUsers(): Promise<TestUser[]> {
   const res = await loadResources();
@@ -43,7 +43,13 @@ export async function seedDemoUsers(): Promise<TestUser[]> {
       .send(new AdminGetUserCommand({ UserPoolId: res.userPoolId, Username: d.username }))
       .then(() => true)
       .catch(() => false);
-    users.push(known && exists ? known : await createUser(res.userPoolId, d.username, d.tenant));
+    // Saved and present: reuse. Present but its password isn't saved here (another stage or a
+    // deleted file): set a new one. Missing (the emulator restarted): create it.
+    users.push(
+      exists
+        ? (known ?? (await resetPassword(res.userPoolId, d.username, d.tenant)))
+        : await createUser(res.userPoolId, d.username, d.tenant),
+    );
   }
   await mkdir(dirname(DEMO_USERS_FILE), { recursive: true });
   await writeFile(DEMO_USERS_FILE, JSON.stringify({ userPoolId: res.userPoolId, users }, null, 2), {

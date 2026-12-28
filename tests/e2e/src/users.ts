@@ -14,6 +14,24 @@ export interface TestUser {
   tenant: string;
 }
 
+/** Give an existing user a new random password (when the saved one is lost). */
+export async function resetPassword(
+  userPoolId: string,
+  username: string,
+  tenant: string,
+): Promise<TestUser> {
+  const password = `Aa1-${randomBytes(12).toString('base64url')}`;
+  await idp.send(
+    new AdminSetUserPasswordCommand({
+      UserPoolId: userPoolId,
+      Username: username,
+      Password: password,
+      Permanent: true,
+    }),
+  );
+  return { username, password, tenant };
+}
+
 /** Create a confirmed user in `tenant` with a random password. */
 export async function createUser(
   userPoolId: string,
