@@ -264,7 +264,11 @@ function Messages({ turns }: { turns: ChatTurn[] }) {
                       <summary>{c.title}</summary>
                       {c.excerpt && <blockquote>{c.excerpt}</blockquote>}
                       {c.url && (
-                        <a href={c.url} target="_blank" rel="noreferrer noopener">
+                        <a
+                          href={/^https?:\/\//.test(c.url) ? c.url : undefined}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                        >
                           Open the full runbook ↗
                         </a>
                       )}

@@ -184,6 +184,12 @@ describe('isolation', () => {
     expect((await carol('GET', `/v1/sessions/${s}`)).status).toBe(404);
   });
 
+  it('requires a token on percent-encoded paths too', async () => {
+    for (const path of ['/%761/sessions', '/v1/%73essions', '/%76%31/agents']) {
+      expect((await api(h.base, '')('GET', path)).status).toBe(401);
+    }
+  });
+
   it('rejects missing and tampered tokens', async () => {
     expect((await api(h.base, '')('GET', '/v1/sessions')).status).toBe(401);
     const t = h.tokens.alice;

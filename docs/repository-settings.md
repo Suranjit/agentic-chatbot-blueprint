@@ -4,7 +4,7 @@ GitHub settings to apply when the repository is created.
 
 ## Before going public
 
-- [ ] Set the contact in `CODE_OF_CONDUCT.md`.
+- [x] Set the contact in `CODE_OF_CONDUCT.md`.
 - [ ] Enable private vulnerability reporting.
 
 ## Branch protection on `main`

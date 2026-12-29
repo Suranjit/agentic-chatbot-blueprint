@@ -95,7 +95,11 @@ export function buildServer(deps: ApiDeps) {
   // Every other /v1 route needs a valid Cognito ID token.
   app.decorateRequest('principal', null as unknown as Principal);
   app.addHook('onRequest', async (req, reply) => {
-    if (!req.url.startsWith('/v1/') || req.url === '/v1/config') return;
+    // Decide by the route that matched, not the raw URL: the router decodes the path, so a
+    // percent-encoded URL (/%761/sessions) can reach a /v1 route without starting with "/v1/".
+    const route = req.routeOptions.url;
+    if (route === undefined) return; // no route: 404
+    if (!route.startsWith('/v1/') || route === '/v1/config') return;
     const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
     if (!token) return reply.code(401).send({ error: 'missing bearer token' });
     try {
