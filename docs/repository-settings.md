@@ -5,7 +5,7 @@ GitHub settings to apply when the repository is created.
 ## Before going public
 
 - [x] Set the contact in `CODE_OF_CONDUCT.md`.
-- [ ] Enable private vulnerability reporting.
+- [x] Enable private vulnerability reporting.
 
 ## Branch protection on `main`
 
@@ -15,8 +15,8 @@ GitHub settings to apply when the repository is created.
 
 ## Security
 
-- [ ] Enable Dependabot alerts, secret scanning and push protection.
-- [ ] Set `GITHUB_TOKEN` to read-only by default.
+- [x] Enable Dependabot alerts, secret scanning and push protection.
+- [x] Set `GITHUB_TOKEN` to read-only by default.
 
 ## AWS sandbox
 
