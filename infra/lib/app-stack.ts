@@ -170,7 +170,9 @@ export class AppStack extends Stack {
         .join('\n');
     const run = (name: string, dir: string, group: logs.LogGroup, extra = '') =>
       [
-        `docker run -d --name ${name} --restart unless-stopped --env-file /etc/chatbot/${name}.env`,
+        // Host networking: the containers reach the instance metadata service (their AWS
+        // credentials) without the extra hop that IMDSv2's default hop limit of 1 blocks.
+        `docker run -d --name ${name} --network host --restart unless-stopped --env-file /etc/chatbot/${name}.env`,
         `--log-driver awslogs --log-opt awslogs-region=${this.region}`,
         `--log-opt awslogs-group=${group.logGroupName} -w /app/apps/${dir} ${extra}`,
         `--memory 400m ${image.imageUri}`,
@@ -190,7 +192,7 @@ export class AppStack extends Stack {
       `echo "DEMO_PASSWORD=$(aws secretsmanager get-secret-value --region ${this.region} --secret-id ${demoPassword.secretArn} --query SecretString --output text)" >> /etc/chatbot/api.env`,
       'chmod 600 /etc/chatbot/*.env',
       `aws ecr get-login-password --region ${this.region} | docker login --username AWS --password-stdin ${this.account}.dkr.ecr.${this.region}.amazonaws.com`,
-      run('api', 'api', apiLogs, '-p 8080:8080'),
+      run('api', 'api', apiLogs),
       run('worker', 'worker', workerLogs),
     );
 
@@ -294,7 +296,7 @@ export class AppStack extends Stack {
       assumedBy: new iam.ServicePrincipal('budgets.amazonaws.com'),
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName(
-          'service-role/AWSBudgetsActionsRolePolicyForResourceAdministrationWithSSM',
+          'AWSBudgetsActions_RolePolicyForResourceAdministrationWithSSM',
         ),
       ],
     });
