@@ -1,5 +1,5 @@
 import { GetCallerIdentityCommand, STSClient } from '@aws-sdk/client-sts';
-import { buildServer } from '@chatbot/api';
+import { buildServer, type ApiDeps } from '@chatbot/api';
 import { createCognitoVerifier } from '@chatbot/auth';
 import { ChatStore, TurnQueue, loadResources, logger, type Resources } from '@chatbot/core';
 import type { ModelProvider } from '@chatbot/providers';
@@ -19,8 +19,16 @@ export interface Harness {
   stop(): Promise<void>;
 }
 
+export interface HarnessOptions {
+  /** Treat bob's tenant as a shared demo account (ApiDeps.sharedTenant). */
+  sharedBob?: boolean;
+  /** Extra API settings (limits, trusted viewer address). */
+  api?: Partial<ApiDeps>;
+}
+
 /** The real API and worker, in-process, against the emulator lane's deployed stack. */
-export async function startHarness(): Promise<Harness> {
+export async function startHarness(opts: HarnessOptions = {}): Promise<Harness> {
+  const run = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const { Account } = await new STSClient({}).send(new GetCallerIdentityCommand({}));
   if (process.env.TARGET !== 'aws' && Account !== '000000000000') {
     throw new Error(
@@ -55,6 +63,8 @@ export async function startHarness(): Promise<Harness> {
       cognitoUrl: '/cognito/',
     },
     pollMs: 100,
+    ...(opts.sharedBob ? { sharedTenant: `globex-${run}` } : {}),
+    ...opts.api,
   });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -75,7 +85,6 @@ export async function startHarness(): Promise<Harness> {
     ctl.signal,
   );
 
-  const run = Date.now().toString(36);
   const users = {
     alice: await createUser(res.userPoolId, `alice-${run}`, `acme-${run}`),
     carol: await createUser(res.userPoolId, `carol-${run}`, `acme-${run}`),

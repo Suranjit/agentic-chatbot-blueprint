@@ -3,7 +3,10 @@
   "compilerOptions": {
     "noEmit": true,
     "rootDir": ".",
-    "types": ["node"]
+    "types": ["node"],
+    // aws-cdk-lib's jsii types declare optional properties as `T | undefined` on classes but
+    // `T` on interfaces, so passing a construct where its interface is expected fails this check.
+    "exactOptionalPropertyTypes": false
   },
-  "include": ["bin", "lib", "test"]
+  "include": ["bin", "lib", "test", "vitest.config.ts"]
 }

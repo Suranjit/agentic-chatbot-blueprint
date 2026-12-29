@@ -59,6 +59,9 @@ importers:
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
 
   apps/web:
     dependencies:
@@ -99,6 +102,9 @@ importers:
       '@chatbot/telecom':
         specifier: workspace:^
         version: link:../../packages/telecom
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
 
   evals:
     dependencies:

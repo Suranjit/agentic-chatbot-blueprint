@@ -17,6 +17,7 @@
     "@chatbot/core": "workspace:^",
     "@chatbot/support": "workspace:^",
     "@chatbot/telecom": "workspace:^",
-    "fastify": "^5.12.10"
+    "fastify": "^5.12.10",
+    "tsx": "^4.23.16"
   }
 }

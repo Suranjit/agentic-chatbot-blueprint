@@ -64,7 +64,8 @@ export class ProviderError extends Error {
   override name = 'ProviderError';
   constructor(
     message: string,
-    readonly code: 'MODEL_UNAVAILABLE' | 'GENERATION_INTERRUPTED' | 'BAD_RESPONSE',
+    readonly code:
+      'MODEL_UNAVAILABLE' | 'GENERATION_INTERRUPTED' | 'BAD_RESPONSE' | 'BUDGET_EXHAUSTED',
     readonly afterOutput: boolean,
     options?: ErrorOptions,
   ) {

@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Public demo on AWS (`make deploy-app-aws`, [docs/deploy-public-demo.md](docs/deploy-public-demo.md)): web app on S3 and CloudFront, API and worker on one t4g.micro behind a VPC origin, a shared "Try the demo" login, and a hard cost ceiling (turn limits, a model budget the worker enforces before every call, fixed DynamoDB capacity, and an AWS Budgets action that stops the instance).
 - Agent picker: a new chat chooses an agent and a scenario. Sessions record their agent; the worker runs the turn's agent.
 - Telecom customer support agent (`packages/telecom`): play the customer in a τ²-bench telecom task in the browser, with a phone panel for your device actions and **Finish and score** using τ²-bench's evaluator. `make tau2-setup`, then `make up`.
 - Example agent: a Tier 2/3 Kubernetes support assistant (`packages/support`), replacing the handbook demo.

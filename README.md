@@ -81,6 +81,8 @@ BEDROCK_MODEL_ID=<model-id> make test-aws
 make destroy-aws
 ```
 
+To put the whole app online as a public demo with a hard monthly cost ceiling, see [docs/deploy-public-demo.md](docs/deploy-public-demo.md).
+
 Run `make help` to list all commands.
 
 ## Learn more

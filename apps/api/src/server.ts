@@ -8,6 +8,7 @@ import {
 } from '@chatbot/core';
 import type { AgentEntry } from '@chatbot/agent';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import { createHash } from 'node:crypto';
 
 export interface ApiDeps {
   store: ChatStore;
@@ -19,6 +20,29 @@ export interface ApiDeps {
   publicConfig: { region: string; userPoolClientId: string; cognitoUrl: string };
   /** The agents users can chat with. The first is the default. */
   agents: AgentEntry[];
+  /**
+   * Public demo settings. `demo` is served to the web app for a "Try the demo" button. Principals
+   * in `sharedTenant` share one account, so each browser lists only the sessions it created.
+   */
+  demo?: { username: string; password: string };
+  sharedTenant?: string;
+  /**
+   * Caps for a public deployment. Turns per UTC day across all users, per visitor (by IP address)
+   * and per session; turns are refused once the day's model spend (counted by the worker) reaches
+   * `budgetDailyUsd`; and requests per minute per IP address.
+   */
+  limits?: {
+    turnsPerDay?: number;
+    turnsPerVisitorPerDay?: number;
+    turnsPerSession?: number;
+    budgetDailyUsd?: number;
+    requestsPerMinute?: number;
+  };
+  /**
+   * Trust CloudFront's `CloudFront-Viewer-Address` header as the caller's IP address. Only when
+   * the API is reachable through CloudFront alone (a VPC origin), so the header can't be forged.
+   */
+  viewerAddressHeader?: boolean;
   /** SSE: how often to poll the journal, and the keep-alive interval. */
   pollMs?: number;
   keepAliveMs?: number;
@@ -36,9 +60,37 @@ const MAX_TEXT = 4000;
 export function buildServer(deps: ApiDeps) {
   const app = Fastify({ loggerInstance: deps.log, bodyLimit: 64 * 1024 });
   const pollMs = deps.pollMs ?? 200;
+  const limits = deps.limits ?? {};
+
+  /** The caller's IP address, hashed: counters never store addresses. */
+  const visitor = (req: FastifyRequest) => {
+    const raw = deps.viewerAddressHeader ? req.headers['cloudfront-viewer-address'] : req.ip;
+    if (typeof raw !== 'string' || !raw) return undefined;
+    const ip = deps.viewerAddressHeader ? raw.replace(/:\d+$/, '') : raw; // drop CloudFront's port
+    return createHash('sha256').update(`visitor:${ip}`).digest('hex').slice(0, 24);
+  };
+
+  // Requests per minute per IP address (one API process per deployment, so memory is enough).
+  if (limits.requestsPerMinute) {
+    const max = limits.requestsPerMinute;
+    const hits = new Map<string, { n: number; until: number }>();
+    app.addHook('onRequest', async (req, reply) => {
+      if (req.url === '/healthz') return;
+      const who = visitor(req);
+      if (!who) return reply.code(403).send({ error: 'unknown caller' });
+      const now = Date.now();
+      if (hits.size > 50_000) hits.clear();
+      const h = hits.get(who);
+      if (!h || h.until < now) hits.set(who, { n: 1, until: now + 60_000 });
+      else if (++h.n > max) return reply.code(429).send({ error: 'Too many requests. Slow down.' });
+    });
+  }
 
   app.get('/healthz', async () => ({ ok: true }));
-  app.get('/v1/config', async () => deps.publicConfig);
+  app.get('/v1/config', async () => ({
+    ...deps.publicConfig,
+    ...(deps.demo ? { demo: deps.demo } : {}),
+  }));
 
   // Every other /v1 route needs a valid Cognito ID token.
   app.decorateRequest('principal', null as unknown as Principal);
@@ -134,9 +186,22 @@ export function buildServer(deps: ApiDeps) {
     },
   );
 
-  app.get('/v1/sessions', async (req) => ({
-    sessions: await deps.store.listSessions(req.principal),
-  }));
+  app.get<{ Querystring: { ids?: string } }>('/v1/sessions', async (req) => {
+    if (req.principal.tenant !== deps.sharedTenant) {
+      return { sessions: await deps.store.listSessions(req.principal) };
+    }
+    // A shared account: list only the sessions this browser says it created (ids are random).
+    const ids = (req.query.ids ?? '')
+      .split(',')
+      .filter((id) => SAFE_ID.test(id))
+      .slice(0, 50);
+    const found = await Promise.all(ids.map((id) => deps.store.getSession(req.principal, id)));
+    return {
+      sessions: found
+        .filter((s) => s !== undefined)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    };
+  });
 
   app.get<{ Params: { sessionId: string } }>('/v1/sessions/:sessionId', async (req, reply) => {
     const session = await sessionOr404(req);
@@ -169,6 +234,34 @@ export function buildServer(deps: ApiDeps) {
       }
       const session = await sessionOr404(req);
       if (!session) return reply.code(404).send({ error: 'session not found' });
+
+      const full = (error: string) => reply.code(429).send({ error });
+      if (limits.turnsPerSession) {
+        const turns = await deps.store.listTurns(req.principal.tenant, session.sessionId);
+        if (turns.length >= limits.turnsPerSession) {
+          return full(`This chat has reached its ${limits.turnsPerSession}-message limit.`);
+        }
+      }
+      if (
+        limits.budgetDailyUsd &&
+        (await deps.store.used('spend')) >= limits.budgetDailyUsd * 1_000_000
+      ) {
+        return full(
+          'The demo has reached its spending limit for today. Please come back tomorrow.',
+        );
+      }
+      const who = limits.turnsPerVisitorPerDay ? visitor(req) : undefined;
+      if (limits.turnsPerVisitorPerDay) {
+        if (!who || !(await deps.store.take(`visitor#${who}`, limits.turnsPerVisitorPerDay))) {
+          return full(
+            `You've used your ${limits.turnsPerVisitorPerDay} messages for today. Please come back tomorrow.`,
+          );
+        }
+      }
+      if (limits.turnsPerDay && !(await deps.store.take('turns', limits.turnsPerDay))) {
+        if (who) await deps.store.giveBack(`visitor#${who}`, 1);
+        return full('The demo has reached its daily message limit. Please come back tomorrow.');
+      }
 
       const r = await deps.store.admitTurn(
         req.principal,

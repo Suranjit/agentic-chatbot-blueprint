@@ -32,6 +32,17 @@ if (process.env.TAU2_BRIDGE_URL) {
   );
 }
 
+const num = (v: string | undefined) => (v ? Number(v) : undefined);
+const limits = Object.fromEntries(
+  Object.entries({
+    turnsPerDay: num(process.env.TURNS_PER_DAY),
+    turnsPerVisitorPerDay: num(process.env.TURNS_PER_VISITOR_PER_DAY),
+    turnsPerSession: num(process.env.TURNS_PER_SESSION),
+    budgetDailyUsd: num(process.env.BUDGET_DAILY_USD),
+    requestsPerMinute: num(process.env.REQUESTS_PER_MINUTE),
+  }).filter(([, v]) => v),
+);
+
 const app = buildServer({
   store: new ChatStore(res.tableName),
   queue: new TurnQueue(res.queueUrl),
@@ -41,6 +52,14 @@ const app = buildServer({
   },
   log,
   agents,
+  // Public demo (the AWS app stack sets these): a shared login and spending caps.
+  ...(process.env.DEMO_USERNAME && process.env.DEMO_PASSWORD
+    ? { demo: { username: process.env.DEMO_USERNAME, password: process.env.DEMO_PASSWORD } }
+    : {}),
+  ...(process.env.SHARED_TENANT ? { sharedTenant: process.env.SHARED_TENANT } : {}),
+  limits,
+  viewerAddressHeader: process.env.TRUST_CLOUDFRONT_VIEWER_ADDRESS === 'true',
+  ...(process.env.POLL_MS ? { pollMs: Number(process.env.POLL_MS) } : {}),
   publicConfig: {
     region: res.region,
     userPoolClientId: res.userPoolClientId,

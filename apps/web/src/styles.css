@@ -561,3 +561,14 @@ main .chat > .error {
 .composer input {
   flex: 1;
 }
+
+.signin .demo {
+  font-size: 1.05rem;
+  padding: 0.7rem;
+}
+.signin .or {
+  text-align: center;
+  color: #6b7280;
+  font-size: 0.85rem;
+  margin: 0;
+}

@@ -47,22 +47,39 @@ export function App() {
 function SignIn({ cfg, onSignedIn }: { cfg: PublicConfig; onSignedIn: (u: SignedIn) => void }) {
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
+  const go = async (username: string, password: string) => {
     setPending(true);
     setError(undefined);
     try {
-      onSignedIn(await signIn(cfg, String(f.get('username')), String(f.get('password'))));
+      onSignedIn(await signIn(cfg, username, password));
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setPending(false);
     }
   };
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    void go(String(f.get('username')), String(f.get('password')));
+  };
+  const demo = cfg.demo;
   return (
     <form className="signin" onSubmit={submit}>
       <h1>Agentic chatbot</h1>
+      {demo && (
+        <>
+          <button
+            type="button"
+            className="demo"
+            disabled={pending}
+            onClick={() => void go(demo.username, demo.password)}
+          >
+            Try the demo
+          </button>
+          <p className="or">or sign in</p>
+        </>
+      )}
       <label>
         Username
         <input name="username" autoComplete="username" required />

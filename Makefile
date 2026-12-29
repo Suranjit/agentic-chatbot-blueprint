@@ -7,7 +7,7 @@ CDK := pnpm --filter @chatbot/infra exec cdk
 .PHONY: help install check lint typecheck test synth \
         emulator-build emulator-up emulator-down \
         deploy-emulator test-emulator test-e2e test-browser up spike-emulator \
-        deploy-aws test-aws destroy-aws test-ollama \
+        deploy-aws test-aws destroy-aws deploy-app-aws destroy-app-aws test-ollama \
         eval eval-ollama eval-bedrock eval-tau2 tau2-setup
 
 help: ## Show targets
@@ -78,6 +78,26 @@ destroy-aws: ## Delete the data stack from AWS (non-prod stages only)
 	@[ "$(STAGE)" != "prod" ] || { echo "refusing to destroy prod"; exit 1; }
 	STAGE=$(STAGE) scripts/lane.sh aws scripts/empty-bucket.sh
 	scripts/lane.sh aws $(CDK) destroy -c target=aws -c stage=$(STAGE) --force
+
+# ── The app on AWS (API, worker, web, CDN): a public demo with a hard cost ceiling ────
+# Limits and budgets have defaults in infra/bin/app.ts; override with CDK_ARGS="-c budgetDailyUsd=0.1".
+# make deploy-app-aws STAGE=demo APP_DOMAIN=chat.example.com CERT_ARN=arn:aws:acm:us-east-1:... \
+#   FRAME_ANCESTORS=https://example.com BEDROCK_MODEL_ID=qwen.qwen3-32b-v1:0
+APP_CONTEXT = -c target=aws -c stage=$(STAGE) -c fixedCapacity=true \
+  -c domain=$(APP_DOMAIN) -c certificateArn=$(CERT_ARN) \
+  -c "frameAncestors=$(FRAME_ANCESTORS)" -c modelId=$(BEDROCK_MODEL_ID) -c webDist=$(CURDIR)/apps/web/dist
+
+deploy-app-aws: ## Deploy the data and app stacks to AWS (APP_DOMAIN, CERT_ARN, BEDROCK_MODEL_ID)
+	@[ -n "$(APP_DOMAIN)" ] && [ -n "$(CERT_ARN)" ] && [ -n "$(BEDROCK_MODEL_ID)" ] || \
+	  { echo "set APP_DOMAIN, CERT_ARN and BEDROCK_MODEL_ID (see the Makefile)"; exit 1; }
+	pnpm --filter @chatbot/web build
+	scripts/lane.sh aws $(CDK) bootstrap -c target=aws
+	scripts/lane.sh aws $(CDK) deploy --all $(APP_CONTEXT) $(CDK_ARGS) --require-approval broadening
+	STAGE=$(STAGE) scripts/lane.sh aws scripts/aws-demo-user.sh
+
+destroy-app-aws: ## Delete the app stack from AWS (keeps the data stack)
+	@[ "$(STAGE)" != "prod" ] || { echo "refusing to destroy prod"; exit 1; }
+	scripts/lane.sh aws $(CDK) destroy ChatbotApp-$(STAGE) $(APP_CONTEXT) --force
 
 # ── Evals ────────────────────────────────────────────────────────────────────────
 OLLAMA_MODEL ?= qwen3:30b

@@ -16,6 +16,7 @@
     "@chatbot/core": "workspace:^",
     "@chatbot/providers": "workspace:^",
     "@chatbot/support": "workspace:^",
-    "@chatbot/telecom": "workspace:^"
+    "@chatbot/telecom": "workspace:^",
+    "tsx": "^4.23.16"
   }
 }

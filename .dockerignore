@@ -1,0 +1,12 @@
+# Keep secrets, caches and build output out of images.
+**/node_modules
+.git
+.aws-emulator
+evals
+infra
+tests
+docs
+apps/web
+**/cdk.out
+**/dist
+**/.DS_Store

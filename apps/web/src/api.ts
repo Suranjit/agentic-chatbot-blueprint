@@ -74,7 +74,24 @@ export interface PublicConfig {
   region: string;
   userPoolClientId: string;
   cognitoUrl: string;
+  /** Set on the public demo: a shared login for the "Try the demo" button. */
+  demo?: { username: string; password: string };
 }
+
+/**
+ * Sessions this browser created. A shared demo account lists only these (the API ignores the
+ * list for ordinary accounts), so visitors don't see each other's chats.
+ */
+const MINE = 'chatbot:sessions';
+const mine = (): string[] => {
+  try {
+    return (JSON.parse(localStorage.getItem(MINE) ?? '[]') as string[]).slice(0, 50);
+  } catch {
+    return [];
+  }
+};
+const remember = (id: string) =>
+  localStorage.setItem(MINE, JSON.stringify([id, ...mine().filter((x) => x !== id)].slice(0, 50)));
 
 export class ApiError extends Error {
   constructor(
@@ -115,7 +132,10 @@ export function client(token: string, onUnauthorized: () => void) {
   return {
     token,
     listSessions: () =>
-      call<{ sessions: Session[] }>('GET', '/v1/sessions').then((d) => d.sessions),
+      call<{ sessions: Session[] }>(
+        'GET',
+        `/v1/sessions?ids=${encodeURIComponent(mine().join(','))}`,
+      ).then((d) => d.sessions),
     listAgents: () => call<{ agents: AgentInfo[] }>('GET', '/v1/agents').then((d) => d.agents),
     listScenarios: (agent: string) =>
       call<{ scenarios: ScenarioSummary[] }>('GET', `/v1/agents/${agent}/scenarios`).then(
@@ -126,6 +146,9 @@ export function client(token: string, onUnauthorized: () => void) {
         title,
         ...(agent ? { agent } : {}),
         ...(scenario ? { scenario } : {}),
+      }).then((s) => {
+        remember(s.sessionId);
+        return s;
       }),
     phone: (sessionId: string) => call<Phone>('GET', `/v1/sessions/${sessionId}/telecom/phone`),
     phoneAction: (sessionId: string, name: string, args: Record<string, unknown>) =>

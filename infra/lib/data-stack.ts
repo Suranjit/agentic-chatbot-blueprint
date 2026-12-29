@@ -24,6 +24,11 @@ export interface DataStackProps extends StackProps {
    * Turn it off for production stages that only use the hosted, PKCE-based login.
    */
   readonly enablePasswordAuth: boolean;
+  /**
+   * Fixed table throughput instead of on-demand: a hard ceiling on DynamoDB cost, for a public
+   * demo. The defaults fit in DynamoDB's always-free 25 read and 25 write capacity units.
+   */
+  readonly fixedCapacity?: boolean;
 }
 
 /**
@@ -35,6 +40,11 @@ export interface DataStackProps extends StackProps {
  * asset-backed custom resources (e.g. `autoDeleteObjects`) so it deploys without Lambda.
  */
 export class DataStack extends Stack {
+  readonly table: dynamodb.TableV2;
+  readonly queue: sqs.Queue;
+  readonly userPool: cognito.UserPool;
+  readonly userPoolClient: cognito.UserPoolClient;
+
   constructor(scope: Construct, id: string, props: DataStackProps) {
     super(scope, id, props);
 
@@ -46,7 +56,13 @@ export class DataStack extends Stack {
     const table = new dynamodb.TableV2(this, 'Table', {
       partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
       sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
-      billing: dynamodb.Billing.onDemand(),
+      billing: props.fixedCapacity
+        ? dynamodb.Billing.provisioned({
+            readCapacity: dynamodb.Capacity.fixed(15),
+            // Write capacity can only be autoscaled; the maximum is still a hard ceiling.
+            writeCapacity: dynamodb.Capacity.autoscaled({ minCapacity: 5, maxCapacity: 15 }),
+          })
+        : dynamodb.Billing.onDemand(),
       timeToLiveAttribute: 'expiresAt',
       // Point-in-time recovery is a production durability control; the emulator keeps
       // state in memory only, so there is nothing to recover there.
@@ -58,6 +74,12 @@ export class DataStack extends Stack {
           indexName: 'gsi1',
           partitionKey: { name: 'gsi1pk', type: dynamodb.AttributeType.STRING },
           sortKey: { name: 'gsi1sk', type: dynamodb.AttributeType.STRING },
+          ...(props.fixedCapacity
+            ? {
+                readCapacity: dynamodb.Capacity.fixed(5),
+                writeCapacity: dynamodb.Capacity.autoscaled({ minCapacity: 1, maxCapacity: 5 }),
+              }
+            : {}),
         },
       ],
     });
@@ -126,6 +148,11 @@ export class DataStack extends Stack {
       refreshTokenValidity: Duration.days(1),
       preventUserExistenceErrors: true,
     });
+
+    this.table = table;
+    this.queue = queue;
+    this.userPool = userPool;
+    this.userPoolClient = client;
 
     // ── Outputs consumed by services and the contract tests ──────────────────────
     const out = (name: string, value: string) => new CfnOutput(this, name, { value });

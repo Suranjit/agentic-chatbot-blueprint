@@ -9,3 +9,4 @@ export {
 export { BedrockModel, type BedrockModelOptions } from './bedrock.js';
 export { providerFromEnv } from './from-env.js';
 export { basicScript } from './scripts/basic.js';
+export { withBudget, type BudgetOptions, type SpendLedger } from './budget.js';

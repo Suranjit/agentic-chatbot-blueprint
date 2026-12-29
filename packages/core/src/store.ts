@@ -10,6 +10,9 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { createHash } from 'node:crypto';
 import { newId } from './ids.js';
+
+const periodKey = (period: 'day' | 'month', now: Date) =>
+  now.toISOString().slice(0, period === 'day' ? 10 : 7);
 import * as k from './keys.js';
 import type {
   Citation,
@@ -109,6 +112,67 @@ export class ChatStore {
     );
     if (!Item || Item.ownerSub !== p.subject) return undefined;
     return toSession(Item);
+  }
+
+  /**
+   * Take `amount` from an allowance that resets each period (UTC day `YYYY-MM-DD`, or month
+   * `YYYY-MM`). Atomic: returns false, and takes nothing, if the total would pass `limit`. Used
+   * for the public demo's caps (turns per day, per visitor, model spend).
+   */
+  async take(
+    name: string,
+    limit: number,
+    amount = 1,
+    period: 'day' | 'month' = 'day',
+    now = new Date(),
+  ) {
+    try {
+      await this.ddb.send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: { pk: `LIMIT#${name}`, sk: periodKey(period, now) },
+          UpdateExpression: 'ADD used :n SET expiresAt = if_not_exists(expiresAt, :exp)',
+          ConditionExpression: 'attribute_not_exists(used) OR used <= :max',
+          ExpressionAttributeValues: {
+            ':n': amount,
+            ':max': limit - amount,
+            ':exp': Math.floor(now.getTime() / 1000) + 40 * 24 * 3600,
+          },
+        }),
+      );
+      return true;
+    } catch (err) {
+      if ((err as Error).name === 'ConditionalCheckFailedException') return false;
+      throw err;
+    }
+  }
+
+  /** Give back part of an amount taken earlier (an estimate that turned out too high). */
+  async giveBack(name: string, amount: number, period: 'day' | 'month' = 'day', now = new Date()) {
+    if (amount <= 0) return;
+    await this.ddb
+      .send(
+        new UpdateCommand({
+          TableName: this.table,
+          Key: { pk: `LIMIT#${name}`, sk: periodKey(period, now) },
+          UpdateExpression: 'ADD used :n',
+          ConditionExpression: 'attribute_exists(used)',
+          ExpressionAttributeValues: { ':n': -amount },
+        }),
+      )
+      .catch(() => undefined);
+  }
+
+  /** How much of an allowance is used this period. */
+  async used(name: string, period: 'day' | 'month' = 'day', now = new Date()): Promise<number> {
+    const { Item } = await this.ddb.send(
+      new GetCommand({
+        TableName: this.table,
+        Key: { pk: `LIMIT#${name}`, sk: periodKey(period, now) },
+        ConsistentRead: true,
+      }),
+    );
+    return Number(Item?.used ?? 0);
   }
 
   async listSessions(p: Principal, limit = 50): Promise<Session[]> {
