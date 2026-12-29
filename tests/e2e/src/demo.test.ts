@@ -66,8 +66,13 @@ describe('spending caps', () => {
       );
     const wait = async () => {
       for (let i = 0; i < 100; i++) {
-        const t = (await alice('GET', `/v1/sessions/${s}`)).body.turns as { status: string }[];
-        if (t.every((x) => x.status === 'completed' || x.status === 'failed')) return;
+        const b = (await alice('GET', `/v1/sessions/${s}`)).body;
+        const t = b.turns as { status: string }[];
+        // Done when every turn is terminal and the session's running-turn slot is free.
+        const idle =
+          !b.session.activeTurnId &&
+          t.every((x) => x.status === 'completed' || x.status === 'failed');
+        if (idle) return;
         await new Promise((r) => setTimeout(r, 100));
       }
     };
@@ -97,8 +102,13 @@ describe('spending caps', () => {
         { 'idempotency-key': randomUUID() },
       );
       for (let i = 0; i < 100; i++) {
-        const t = (await alice('GET', `/v1/sessions/${s}`)).body.turns as { status: string }[];
-        if (t.every((x) => x.status === 'completed' || x.status === 'failed')) break;
+        const b = (await alice('GET', `/v1/sessions/${s}`)).body;
+        const t = b.turns as { status: string }[];
+        // Done when every turn is terminal and the session's running-turn slot is free.
+        const idle =
+          !b.session.activeTurnId &&
+          t.every((x) => x.status === 'completed' || x.status === 'failed');
+        if (idle) break;
         await new Promise((res) => setTimeout(res, 100));
       }
       return r;

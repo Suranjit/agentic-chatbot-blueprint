@@ -17,6 +17,7 @@ Last run 2026-12-20: AWS Emulator v1.0.1340, and AWS in `us-east-1`.
 ## Known differences
 
 - **Bedrock:** not reliable on the emulator, so local runs use a scripted model or Ollama.
+- **Cognito issuer:** AWS Emulator 1.0.1502 signs tokens with its own endpoint as issuer (`https://127.0.0.1:9297/<pool>`), not the AWS one. `@chatbot/auth` accepts that issuer only when an emulator endpoint is configured; on AWS only the real issuer passes.
 - **Cognito keys:** tokens name the real AWS issuer, but the emulator serves the keys itself. Since 1.0.1340 its discovery document also names the emulator URL as issuer. `@chatbot/auth` fetches keys only from the configured endpoint and still checks tokens against the real issuer, so no request leaks to real AWS.
 - **Cognito MFA (workaround):** AWS Emulator 1.0.1340 fails to deploy a user pool with authenticator-app-only MFA. The emulator lane turns MFA off until this is fixed; AWS keeps it on.
 - **S3:** very large single uploads (32 MiB) fail. The template keeps objects small.

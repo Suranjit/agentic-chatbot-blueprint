@@ -46,6 +46,10 @@ export function createCognitoVerifier(opts: CognitoVerifierOptions) {
   // On AWS discovery must name the real issuer. On the emulator it may instead name the
   // endpoint's own URL for the pool; tokens are still checked against the real issuer below.
   const allowedDiscoveryIssuers = new Set([issuer, discoveryBase]);
+  // Token issuers: always the real Cognito issuer. AWS Emulator 1.0.1502+ also signs tokens with
+  // its own URL as issuer, which is accepted only when an emulator endpoint is configured (the
+  // emulator lane); on AWS, endpointUrl is unset and only the real issuer passes.
+  const tokenIssuers = opts.endpointUrl ? [issuer, discoveryBase] : [issuer];
 
   let jwks: Promise<ReturnType<typeof createRemoteJWKSet>> | undefined;
   const keys = () =>
@@ -70,7 +74,7 @@ export function createCognitoVerifier(opts: CognitoVerifierOptions) {
     let payload: JWTPayload;
     try {
       ({ payload } = await jwtVerify(token, await keys(), {
-        issuer,
+        issuer: tokenIssuers,
         algorithms: ['RS256'],
         clockTolerance: 5,
       }));

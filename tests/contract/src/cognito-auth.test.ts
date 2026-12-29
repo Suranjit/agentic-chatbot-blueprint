@@ -75,7 +75,16 @@ describe('cognito: sign-in and token verification', () => {
     const identity = await verify(idToken);
     expect(identity.tokenUse).toBe('id');
     expect(identity.tenant).toBe(tenant);
-    expect(identity.claims.iss).toBe(cognitoIssuer(region, poolId));
+    // AWS always names the real Cognito issuer. AWS Emulator 1.0.1502+ names its own endpoint
+    // (docs/emulator-compatibility.md); the verifier accepts that only on the emulator lane.
+    if (process.env.TARGET === 'aws') {
+      expect(identity.claims.iss).toBe(cognitoIssuer(region, poolId));
+    } else {
+      expect([
+        cognitoIssuer(region, poolId),
+        `${process.env.AWS_ENDPOINT_URL?.replace(/\/+$/, '')}/${poolId}`,
+      ]).toContain(identity.claims.iss);
+    }
   });
 
   it('rejects a token whose payload was tampered with', async () => {

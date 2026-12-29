@@ -55,6 +55,14 @@ function cancellationCodes(err: unknown): (string | undefined)[] | undefined {
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
+/**
+ * DynamoDB cancels a transaction with `TransactionConflict` when another transaction touches one
+ * of its items at the same moment (for example the API admitting a turn while the worker
+ * finalizes the previous one). That is transient, and the SDK does not retry it.
+ */
+const isTransactionConflict = (err: unknown) =>
+  cancellationCodes(err)?.includes('TransactionConflict') ?? false;
+
 /** Every DynamoDB access pattern of the chat platform, in one place. */
 export class ChatStore {
   readonly ddb: DynamoDBDocumentClient;
@@ -66,6 +74,18 @@ export class ChatStore {
     this.ddb = DynamoDBDocumentClient.from(client, {
       marshallOptions: { removeUndefinedValues: true },
     });
+  }
+
+  /** Send a transaction, retrying transaction conflicts with jittered backoff. */
+  private async transact(cmd: TransactWriteCommand, attempts = 5) {
+    for (let i = 1; ; i++) {
+      try {
+        return await this.ddb.send(cmd);
+      } catch (err) {
+        if (i >= attempts || !isTransactionConflict(err)) throw err;
+        await new Promise((r) => setTimeout(r, 2 ** i * 10 + Math.random() * 20));
+      }
+    }
   }
 
   // ── Sessions ────────────────────────────────────────────────────────────────────
@@ -244,7 +264,7 @@ export class ChatStore {
     const requestHash = sha256(text);
     const pk = k.sessionPk(p.tenant, sessionId);
     try {
-      await this.ddb.send(
+      await this.transact(
         new TransactWriteCommand({
           TransactItems: [
             {
@@ -480,7 +500,7 @@ export class ChatStore {
    */
   async appendJournal(m: TurnMessage, fence: number, seq: number, body: JournalEventBody) {
     try {
-      await this.ddb.send(
+      await this.transact(
         new TransactWriteCommand({
           TransactItems: [
             {
@@ -533,7 +553,7 @@ export class ChatStore {
           };
     const names = Object.keys(set);
     try {
-      await this.ddb.send(
+      await this.transact(
         new TransactWriteCommand({
           TransactItems: [
             {

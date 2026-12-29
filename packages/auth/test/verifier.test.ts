@@ -125,6 +125,36 @@ describe('createCognitoVerifier', () => {
     await expect(verify(await token(idClaims))).resolves.toMatchObject({ tenant: 'tenant-a' });
   });
 
+  it('accepts tokens issued by the emulator endpoint (AWS Emulator 1.0.1502+)', async () => {
+    const emulatorIssuer = `${endpoint}/${pool}`;
+    const verify = createCognitoVerifier({
+      region,
+      userPoolId: pool,
+      clientId,
+      endpointUrl: endpoint,
+      fetch: fakeFetch([], emulatorIssuer),
+    });
+    await expect(verify(await token(idClaims, emulatorIssuer))).resolves.toMatchObject({
+      tenant: 'tenant-a',
+    });
+  });
+
+  it('accepts only the real Cognito issuer when no endpoint is configured (AWS)', async () => {
+    const onAws: typeof fetch = (async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return Response.json({ issuer, jwks_uri: `${issuer}/jwks` });
+      }
+      if (url === `${issuer}/jwks`) return Response.json({ keys: [jwk] });
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+    const verify = createCognitoVerifier({ region, userPoolId: pool, clientId, fetch: onAws });
+    await expect(verify(await token(idClaims))).resolves.toMatchObject({ tenant: 'tenant-a' });
+    await expect(verify(await token(idClaims, `${endpoint}/${pool}`))).rejects.toThrow(
+      TokenRejectedError,
+    );
+  });
+
   it('refuses keys hosted on another origin than the discovery endpoint', async () => {
     const verify = createCognitoVerifier({
       region,
